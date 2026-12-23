@@ -286,15 +286,15 @@
 	<div
 		transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 		role="status"
-		class="fixed right-6 bottom-14 z-40 flex items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg shadow-emerald-950/5 backdrop-blur-md"
+		class="fixed right-6 bottom-14 z-40 flex items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg shadow-emerald-950/5 backdrop-blur-md dark:bg-emerald-950/90 dark:text-emerald-200"
 	>
-		<CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
+		<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
 		<span>{successMessage}</span>
 		<button
 			type="button"
 			onclick={() => (successMessage = null)}
 			aria-label="Tutup"
-			class="ml-1 rounded p-0.5 text-emerald-700/70 hover:bg-emerald-500/15 hover:text-emerald-900"
+			class="ml-1 rounded p-0.5 text-emerald-700/70 hover:bg-emerald-500/15 hover:text-emerald-900 dark:text-emerald-300/70"
 		>
 			<X class="size-3.5" />
 		</button>
@@ -323,7 +323,7 @@
 	{/if}
 
 	{#if loading}
-		<div class="rounded-2xl border bg-white p-6">
+		<div class="rounded-2xl border bg-card p-6">
 			<div class="flex items-center gap-5">
 				<Skeleton class="size-20 rounded-full" />
 				<div class="flex-1 space-y-2.5">
@@ -333,17 +333,17 @@
 				<Skeleton class="h-9 w-36" />
 			</div>
 		</div>
-		<div class="grid gap-5 lg:grid-cols-12">
-			<div class="space-y-4 rounded-2xl border bg-white p-6 lg:col-span-7">
+		<div class="grid gap-5 @3xl:grid-cols-12">
+			<div class="space-y-4 rounded-2xl border bg-card p-6 @3xl:col-span-7">
 				<Skeleton class="h-5 w-40" />
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid gap-4 @lg:grid-cols-2">
 					<Skeleton class="h-10 w-full" />
 					<Skeleton class="h-10 w-full" />
 				</div>
 				<Skeleton class="h-10 w-full" />
 				<Skeleton class="h-10 w-full" />
 			</div>
-			<div class="space-y-4 rounded-2xl border bg-white p-6 lg:col-span-5">
+			<div class="space-y-4 rounded-2xl border bg-card p-6 @3xl:col-span-5">
 				<Skeleton class="h-5 w-40" />
 				<Skeleton class="h-10 w-full" />
 				<Skeleton class="h-20 w-full" />
@@ -352,10 +352,10 @@
 	{:else if profile}
 		{@const RoleIcon = roleMeta.icon}
 		<!-- Top Identity Card -->
-		<section class="animate-brisk-fade-up relative overflow-hidden rounded-2xl border bg-white p-6">
+		<section class="animate-brisk-fade-up relative overflow-hidden rounded-2xl border bg-card p-6">
 			<!-- Subtle Honeycomb Watermark on Right Edge -->
 			<svg
-				class="pointer-events-none absolute top-0 right-0 h-full w-72 opacity-55"
+				class="pointer-events-none absolute top-0 right-0 h-full w-72 opacity-55 dark:opacity-20"
 				style="mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%); -webkit-mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%);"
 				aria-hidden="true"
 			>
@@ -364,16 +364,16 @@
 						<path
 							d="M22 0V12.7L44 25.4V50.8L22 63.5V76.2M0 25.4L22 12.7M0 50.8L22 63.5"
 							fill="none"
-							stroke="#E6E0D4"
+							stroke="currentColor"
 							stroke-width="1"
 						/>
 					</pattern>
 				</defs>
-				<rect width="100%" height="100%" fill="url(#profile-hc)" />
+				<rect width="100%" height="100%" fill="url(#profile-hc)" class="text-border" />
 			</svg>
 
-			<div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-				<div class="flex items-center gap-4">
+			<div class="relative z-10 flex flex-col gap-5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+				<div class="flex min-w-0 items-center gap-4">
 					<!-- Clickable Avatar + Camera Badge -->
 					<div class="relative shrink-0">
 						<button
@@ -398,7 +398,7 @@
 							disabled={uploadingAvatar}
 							onclick={() => fileInput?.click()}
 							aria-label="Upload foto profil"
-							class="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full border bg-white text-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
+							class="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
 						>
 							<Camera class="size-3.5" />
 						</button>
@@ -445,7 +445,7 @@
 				</div>
 
 				<!-- Right Actions & Staff Rating Pill -->
-				<div class="flex flex-wrap items-center gap-2.5">
+				<div class="flex shrink-0 flex-wrap items-center gap-2.5">
 					{#if auth.isAgent}
 						<a
 							href="/ratings"
@@ -479,7 +479,7 @@
 						size="sm"
 						disabled={uploadingAvatar}
 						onclick={() => fileInput?.click()}
-						class="h-9 bg-white"
+						class="h-9 bg-card"
 					>
 						<ImagePlus class="mr-2 size-4 text-primary" />
 						{uploadingAvatar ? 'Mengunggah...' : 'Ganti Foto'}
@@ -512,7 +512,7 @@
 										type="button"
 										onclick={() => deleteAvatar(av.id)}
 										title="Hapus avatar"
-										class="absolute -top-1 -right-1 hidden size-4.5 items-center justify-center rounded-full border bg-white text-muted-foreground shadow-xs hover:text-destructive group-hover:flex"
+										class="absolute -top-1 -right-1 hidden size-4.5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-xs hover:text-destructive group-hover:flex"
 									>
 										<Trash2 class="size-2.5" />
 									</button>
@@ -525,9 +525,9 @@
 		</section>
 
 		<!-- Two-Column Profile & Security Form -->
-		<form onsubmit={handleSaveProfile} class="animate-brisk-fade-up grid gap-5 lg:grid-cols-12">
+		<form onsubmit={handleSaveProfile} class="animate-brisk-fade-up grid gap-5 @3xl:grid-cols-12">
 			<!-- Left (7 cols): Personal & Contact Information -->
-			<section class="space-y-4 rounded-2xl border bg-white p-6 lg:col-span-7">
+			<section class="space-y-4 rounded-2xl border bg-card p-6 @3xl:col-span-7">
 				<div class="flex items-center gap-2.5 border-b pb-3.5">
 					<div
 						class="flex size-8 items-center justify-center rounded-lg border border-primary/20 bg-accent text-primary"
@@ -542,7 +542,7 @@
 					</div>
 				</div>
 
-				<div class="grid gap-4 sm:grid-cols-2">
+				<div class="grid gap-4 @lg:grid-cols-2">
 					<div class="space-y-1.5">
 						<Label for="pf-fn" class="text-xs font-medium">Nama Depan</Label>
 						<div class="relative">
@@ -587,7 +587,7 @@
 					</div>
 				</div>
 
-				<div class="grid gap-4 sm:grid-cols-2">
+				<div class="grid gap-4 @lg:grid-cols-2">
 					<div class="space-y-1.5">
 						<Label for="pf-dp" class="text-xs font-medium">Departemen / Unit Kerja</Label>
 						<div class="relative">
@@ -624,7 +624,7 @@
 			</section>
 
 			<!-- Right (5 cols): Password & Save Panel -->
-			<section class="flex flex-col justify-between space-y-5 rounded-2xl border bg-white p-6 lg:col-span-5">
+			<section class="flex flex-col justify-between space-y-5 rounded-2xl border bg-card p-6 @3xl:col-span-5">
 				<div class="space-y-4">
 					<div class="flex items-center gap-2.5 border-b pb-3.5">
 						<div

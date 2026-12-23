@@ -118,17 +118,17 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">SLAs Management</h2>
 			<p class="text-sm text-muted-foreground">Aturan target waktu tanggap dan penyelesaian tiket.</p>
 		</div>
-		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={loadSlas} disabled={loading}>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadSlas} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
-			<Button size="sm" onclick={openCreateModal}>
+			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 				<Plus class="mr-2 size-4" />
 				Tambah SLA
 			</Button>
@@ -143,14 +143,14 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
 	{/if}
 
 	{#if loading}
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid gap-4 @xl:grid-cols-2">
 			{#each [1, 2] as item (item)}
 				<Card.Root>
 					<Card.Header><Skeleton class="h-5 w-40" /></Card.Header>
@@ -170,7 +170,7 @@
 			</Card.Content>
 		</Card.Root>
 	{:else}
-		<div class="animate-brisk-fade-up grid gap-4 sm:grid-cols-2">
+		<div class="animate-brisk-fade-up grid gap-4 @xl:grid-cols-2">
 			{#each slas as s (s.id)}
 				<Card.Root>
 					<Card.Header class="flex flex-row items-center justify-between pb-2">

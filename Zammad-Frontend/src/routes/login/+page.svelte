@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>{branding.pageTitle(cfg.login_heading || 'Masuk')}</title>
+	<title>{branding.pageTitle('Masuk')}</title>
 </svelte:head>
 
 <div
@@ -253,7 +253,7 @@
 								<span class="brisk-btn-hex mr-2"></span>
 								<span>Memverifikasi...</span>
 							{:else}
-								<span>{cfg.login_heading || 'Masuk'}</span>
+								<span>Masuk</span>
 								<ArrowRight
 									class="ml-2 size-4 transition-transform duration-200 group-hover:translate-x-0.5"
 								/>
@@ -438,7 +438,7 @@
 								<span class="brisk-btn-hex mr-2"></span>
 								<span>Memverifikasi...</span>
 							{:else}
-								<span>{cfg.login_heading || 'Masuk'}</span>
+								<span>Masuk</span>
 								<ArrowRight
 									class="ml-2 size-4 transition-transform duration-200 group-hover:translate-x-0.5"
 								/>

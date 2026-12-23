@@ -7,9 +7,11 @@
 	import type { Snippet } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { theme } from '#lib/stores/theme.svelte.js';
 	import { notifications } from '#lib/stores/notifications.svelte.js';
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
 	import NotificationToaster from '#lib/components/layout/NotificationToaster.svelte';
+	import ThemeToggle from '#lib/components/layout/ThemeToggle.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
@@ -35,7 +37,7 @@
 	}
 
 	const SIDEBAR_STORAGE_KEY = 'brisk_sidebar_collapsed';
-	const isDarkSidebar = $derived(branding.config.sidebar_style === 'dark');
+	const isDarkSidebar = $derived(branding.config.sidebar_style === 'dark' || theme.isDark);
 
 	let { children }: Props = $props();
 	let mobileMenuOpen = $state(false);
@@ -298,13 +300,13 @@
 	<!-- Main Content -->
 	<div class="flex min-w-0 flex-1 flex-col">
 		<header
-			class="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:px-6"
+			class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur lg:px-6"
 		>
-			<div class="flex items-center gap-3">
+			<div class="flex min-w-0 flex-1 items-center gap-3">
 				<Button
 					variant="ghost"
 					size="icon"
-					class="lg:hidden"
+					class="shrink-0 lg:hidden"
 					onclick={() => (mobileMenuOpen = true)}
 					aria-label="Buka menu"
 				>
@@ -314,22 +316,27 @@
 					{branding.headerDisplay}
 				</h1>
 			</div>
-			<Button
-				variant="ghost"
-				size="icon"
-				onclick={() => notifications.toggleSound()}
-				title={notifications.soundEnabled ? 'Suara notifikasi aktif' : 'Suara notifikasi dimatikan'}
-				aria-label={notifications.soundEnabled ? 'Matikan suara notifikasi' : 'Aktifkan suara notifikasi'}
-			>
-				{#if notifications.soundEnabled}
-					<Volume2 class="size-4 text-primary" />
-				{:else}
-					<VolumeX class="size-4 text-muted-foreground" />
-				{/if}
-			</Button>
+			<div class="flex shrink-0 items-center gap-1">
+				<ThemeToggle />
+
+				<Button
+					variant="ghost"
+					size="icon"
+					class="shrink-0"
+					onclick={() => notifications.toggleSound()}
+					title={notifications.soundEnabled ? 'Suara notifikasi aktif' : 'Suara notifikasi dimatikan'}
+					aria-label={notifications.soundEnabled ? 'Matikan suara notifikasi' : 'Aktifkan suara notifikasi'}
+				>
+					{#if notifications.soundEnabled}
+						<Volume2 class="size-4 text-primary" />
+					{:else}
+						<VolumeX class="size-4 text-muted-foreground" />
+					{/if}
+				</Button>
+			</div>
 		</header>
 
-		<main class="flex-1 p-4 lg:p-6">
+		<main class="@container flex-1 p-4 sm:p-5 lg:p-6">
 			{@render children()}
 		</main>
 	</div>

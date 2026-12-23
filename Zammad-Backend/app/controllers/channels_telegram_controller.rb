@@ -19,7 +19,7 @@ class ChannelsTelegramController < ApplicationController
 
   def add
     begin
-      channel = TelegramHelper.create_or_update_channel(params[:api_token], params)
+      channel = TelegramLocalPolling.create_or_update_channel(params[:api_token], params)
     rescue => e
       raise Exceptions::UnprocessableContent, e.message
     end
@@ -29,7 +29,7 @@ class ChannelsTelegramController < ApplicationController
   def update
     channel = Channel.find_by(id: params[:id], area: "Telegram::Bot")
     begin
-      channel = TelegramHelper.create_or_update_channel(params[:api_token], params, channel)
+      channel = TelegramLocalPolling.create_or_update_channel(params[:api_token], params, channel)
     rescue => e
       raise Exceptions::UnprocessableContent, e.message
     end
@@ -52,7 +52,11 @@ class ChannelsTelegramController < ApplicationController
 
   def destroy
     channel = Channel.find_by(id: params[:id], area: "Telegram::Bot")
-    channel.destroy
+    if channel
+      Rails.cache.delete("tg_poll_offset:#{channel.id}")
+      TelegramLocalPolling.clear_webhook!(channel.options[:api_token]) if channel.options&.[](:api_token).present?
+      channel.destroy
+    end
     render json: {}
   end
 

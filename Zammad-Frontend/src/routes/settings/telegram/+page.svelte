@@ -17,6 +17,7 @@
 		group_id?: number;
 		options?: {
 			api_token?: string;
+			mode?: 'webhook' | 'polling';
 			bot?: {
 				username?: string;
 				first_name?: string;
@@ -103,11 +104,20 @@
 			if (apiToken.trim()) payload.api_token = apiToken.trim();
 
 			if (modalMode === 'create') {
-				await api.post('/api/v1/channels_telegram', payload);
-				successMessage = 'Bot Telegram berhasil ditambahkan.';
+				const res = await api.post<{ options?: { mode?: string } }>('/api/v1/channels_telegram', payload);
+				successMessage =
+					res?.options?.mode === 'polling'
+						? 'Bot Telegram berhasil ditambahkan (mode Polling lokal aktif, tidak perlu domain HTTPS publik).'
+						: 'Bot Telegram berhasil ditambahkan (mode Webhook HTTPS).';
 			} else if (modalMode === 'edit' && editingBotId !== null) {
-				await api.put(`/api/v1/channels_telegram/${editingBotId}`, payload);
-				successMessage = 'Konfigurasi Bot Telegram berhasil diperbarui.';
+				const res = await api.put<{ options?: { mode?: string } }>(
+					`/api/v1/channels_telegram/${editingBotId}`,
+					payload
+				);
+				successMessage =
+					res?.options?.mode === 'polling'
+						? 'Konfigurasi Bot Telegram diperbarui (mode Polling lokal aktif).'
+						: 'Konfigurasi Bot Telegram berhasil diperbarui.';
 			}
 
 			modalMode = null;
@@ -165,19 +175,19 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Telegram Bots</h2>
 			<p class="text-sm text-muted-foreground">
 				Hubungkan bot Telegram untuk menerima tiket masuk dan rating pelanggan.
 			</p>
 		</div>
-		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={loadData} disabled={loading}>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadData} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
-			<Button size="sm" onclick={openAddModal}>
+			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openAddModal}>
 				<Plus class="mr-2 size-4" />
 				Add Bot
 			</Button>
@@ -192,7 +202,7 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
@@ -217,15 +227,24 @@
 			{:else}
 				<div class="animate-brisk-fade-up divide-y">
 					{#each bots as bot (bot.id)}
-						<div class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-							<div class="space-y-1">
-								<div class="flex items-center gap-2">
+						<div class="flex flex-col gap-3 py-3 @xl:flex-row @xl:items-center @xl:justify-between">
+							<div class="min-w-0 flex-1 space-y-1">
+								<div class="flex flex-wrap items-center gap-2">
 									<span class="font-semibold">
 										@{bot.options?.bot?.username ?? 'telegram_bot'}
 									</span>
 									<Badge variant={bot.active ? 'default' : 'outline'}>
 										{bot.active ? 'Aktif' : 'Nonaktif'}
 									</Badge>
+									{#if bot.options?.mode === 'polling'}
+										<Badge variant="secondary" class="text-[11px]">
+											Polling (Lokal)
+										</Badge>
+									{:else if bot.options?.mode === 'webhook'}
+										<Badge variant="outline" class="text-[11px]">
+											Webhook (HTTPS)
+										</Badge>
+									{/if}
 								</div>
 								<p class="text-xs text-muted-foreground">
 									Group tujuan: <strong>{groupName(bot.group_id)}</strong>
@@ -234,7 +253,7 @@
 									<p class="text-xs text-muted-foreground">Welcome: {bot.options.welcome}</p>
 								{/if}
 							</div>
-							<div class="flex items-center gap-2">
+							<div class="flex shrink-0 flex-wrap items-center gap-2">
 								<Button variant="outline" size="sm" onclick={() => openEditModal(bot)}>
 									<Pencil class="mr-1.5 size-3.5" />
 									Edit

@@ -267,17 +267,17 @@
 	<div
 		transition:fly={{ y: 10, duration: 220, easing: cubicOut }}
 		role="status"
-		class="fixed inset-x-4 bottom-18 z-40 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-3.5 py-2.5 text-xs font-medium text-emerald-800 shadow-md shadow-emerald-950/5 backdrop-blur-md"
+		class="fixed inset-x-4 bottom-18 z-40 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-3.5 py-2.5 text-xs font-medium text-emerald-800 shadow-md shadow-emerald-950/5 backdrop-blur-md dark:bg-emerald-950/90 dark:text-emerald-200"
 	>
 		<div class="flex items-center gap-2">
-			<CheckCircle2 class="size-3.5 shrink-0 text-emerald-600" />
+			<CheckCircle2 class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 			<span>{successMessage}</span>
 		</div>
 		<button
 			type="button"
 			onclick={() => (successMessage = null)}
 			aria-label="Tutup"
-			class="rounded p-0.5 text-emerald-700/70 hover:text-emerald-900"
+			class="rounded p-0.5 text-emerald-700/70 hover:text-emerald-900 dark:text-emerald-300/70"
 		>
 			<X class="size-3.5" />
 		</button>
@@ -296,7 +296,7 @@
 	{/if}
 
 	{#if loading}
-		<div class="rounded-2xl border bg-white p-4">
+		<div class="rounded-2xl border bg-card p-4">
 			<div class="flex items-center gap-3.5">
 				<Skeleton class="size-16 shrink-0 rounded-full" />
 				<div class="flex-1 space-y-2">
@@ -306,7 +306,7 @@
 				</div>
 			</div>
 		</div>
-		<div class="space-y-3 rounded-2xl border bg-white p-4">
+		<div class="space-y-3 rounded-2xl border bg-card p-4">
 			<Skeleton class="h-3 w-28" />
 			<div class="grid grid-cols-2 gap-2.5">
 				<Skeleton class="h-9 w-full" />
@@ -317,7 +317,7 @@
 		</div>
 	{:else}
 		<!-- Kartu Identitas -->
-		<section class="rounded-2xl border bg-white p-4">
+		<section class="rounded-2xl border bg-card p-4">
 			<div class="flex items-center gap-3.5">
 				<div class="relative shrink-0">
 					<button
@@ -342,7 +342,7 @@
 						disabled={uploading}
 						onclick={() => fileInput?.click()}
 						aria-label="Pilih foto"
-						class="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border bg-white text-foreground shadow-xs transition-colors hover:bg-muted"
+						class="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:bg-muted"
 					>
 						<Camera class="size-3" />
 					</button>
@@ -368,7 +368,7 @@
 						{/if}
 						{#if auth.isAgent && (profile?.total_ratings ?? 0) > 0}
 							<span
-								class="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-700"
+								class="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
 							>
 								<Star class="size-3 fill-amber-400 text-amber-500" />
 								{Number(profile?.average_rating ?? 0).toFixed(1)}
@@ -423,7 +423,7 @@
 									type="button"
 									onclick={() => removeAvatar(av.id)}
 									aria-label="Hapus foto lama"
-									class="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full border bg-white text-muted-foreground shadow-2xs hover:text-destructive"
+									class="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-2xs hover:text-destructive"
 								>
 									<Trash2 class="size-2.5" />
 								</button>
@@ -436,7 +436,7 @@
 
 		<!-- Form Data Diri & Keamanan -->
 		<form onsubmit={handleSave} class="space-y-3.5">
-			<section class="space-y-3 rounded-2xl border bg-white p-4">
+			<section class="space-y-3 rounded-2xl border bg-card p-4">
 				<h2 class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
 					Data Diri
 				</h2>
@@ -490,7 +490,7 @@
 			</section>
 
 			<!-- Bagian Kata Sandi (hanya dibuka saat dibutuhkan) -->
-			<section class="overflow-hidden rounded-2xl border bg-white">
+			<section class="overflow-hidden rounded-2xl border bg-card">
 				<button
 					type="button"
 					onclick={() => (passwordOpen = !passwordOpen)}
@@ -553,7 +553,7 @@
 						variant="outline"
 						onclick={resetForm}
 						disabled={saving}
-						class="h-10 bg-white px-4 text-xs"
+						class="h-10 bg-card px-4 text-xs"
 					>
 						Batal
 					</Button>

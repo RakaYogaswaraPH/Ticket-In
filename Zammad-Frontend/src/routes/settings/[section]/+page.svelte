@@ -713,14 +713,14 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">{config?.title ?? 'Pengaturan'}</h2>
 			<p class="text-sm text-muted-foreground">{config?.description ?? ''}</p>
 		</div>
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			{#if config?.mode !== 'kv'}
-				<div class="relative w-52">
+				<div class="relative w-full @sm:w-52">
 					<Search class="absolute top-2.5 left-3 size-4 text-muted-foreground" />
 					<Input type="text" bind:value={search} placeholder="Cari..." class="pl-9" />
 				</div>
@@ -729,6 +729,7 @@
 				<Button
 					variant="outline"
 					size="sm"
+					class="shrink-0 whitespace-nowrap"
 					onclick={restartFailedJobs}
 					disabled={restartingJobs || loading}
 				>
@@ -736,12 +737,12 @@
 					Restart Failed Jobs
 				</Button>
 			{/if}
-			<Button variant="outline" size="sm" onclick={() => loadSection(config)} disabled={loading}>
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={() => loadSection(config)} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
 			{#if config?.canCreate}
-				<Button size="sm" onclick={openCreateModal}>
+				<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 					<Plus class="mr-2 size-4" />
 					Tambah
 				</Button>
@@ -757,7 +758,7 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
@@ -775,7 +776,7 @@
 		<Card.Root class="animate-brisk-fade-up">
 			<Card.Content class="divide-y pt-6">
 				{#each Object.entries(kvData) as [k, v] (k)}
-					<div class="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+					<div class="flex flex-col gap-1 py-2.5 @lg:flex-row @lg:items-center @lg:justify-between">
 						<span class="text-sm font-medium capitalize">{k.replaceAll('_', ' ')}</span>
 						{#if k === 'healthy' && typeof v === 'boolean'}
 							<Badge variant={v ? 'default' : 'destructive'}>
@@ -803,18 +804,19 @@
 					{@const val = getSettingValue(setting)}
 					{@const selectOpts = getSettingSelectOptions(setting)}
 					<Card.Root>
-						<Card.Content class="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+						<Card.Content class="flex flex-col gap-3 pt-5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
 							<div class="min-w-0 flex-1 space-y-0.5">
 								<div class="text-sm font-medium">{setting.title ?? setting.name}</div>
 								{#if setting.description}
 									<p class="text-xs text-muted-foreground">{setting.description}</p>
 								{/if}
 							</div>
-							<div class="flex items-center gap-2">
+							<div class="flex shrink-0 flex-wrap items-center gap-2">
 								{#if typeof val === 'boolean'}
 									<Button
 										variant={val ? 'default' : 'outline'}
 										size="sm"
+										class="shrink-0 whitespace-nowrap"
 										onclick={() => {
 											setSettingValue(setting, !val);
 											void saveSetting(setting);
@@ -829,7 +831,7 @@
 											setSettingValue(setting, e.currentTarget.value);
 											void saveSetting(setting);
 										}}
-										class="flex h-9 w-56 rounded-md border border-input bg-background px-3 py-1 text-sm"
+										class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm @sm:w-56"
 									>
 										{#each selectOpts as opt (opt.value)}
 											<option value={opt.value}>{opt.name}</option>
@@ -846,7 +848,7 @@
 										oninput={(e) => setSettingValue(setting, Number(e.currentTarget.value))}
 										class="w-36"
 									/>
-									<Button size="sm" variant="outline" onclick={() => saveSetting(setting)}>
+									<Button size="sm" variant="outline" class="shrink-0 whitespace-nowrap" onclick={() => saveSetting(setting)}>
 										<Save class="mr-1.5 size-3.5" />
 										Simpan
 									</Button>
@@ -855,9 +857,9 @@
 										type="text"
 										value={val == null ? '' : String(val)}
 										oninput={(e) => setSettingValue(setting, e.currentTarget.value)}
-										class="w-56"
+										class="w-full @sm:w-56"
 									/>
-									<Button size="sm" variant="outline" onclick={() => saveSetting(setting)}>
+									<Button size="sm" variant="outline" class="shrink-0 whitespace-nowrap" onclick={() => saveSetting(setting)}>
 										<Save class="mr-1.5 size-3.5" />
 										Simpan
 									</Button>
@@ -872,7 +874,7 @@
 		<Card.Root class="animate-brisk-fade-up">
 			<Card.Content class="pt-6">
 				<div class="overflow-x-auto">
-					<table class="w-full text-left text-sm">
+					<table class="w-full min-w-[520px] text-left text-sm">
 						<thead class="border-b text-xs text-muted-foreground uppercase">
 							<tr>
 								<th class="py-2 pr-4">{sectionKey === 'sessions' ? 'Pengguna' : 'Nama'}</th>
@@ -895,7 +897,7 @@
 										<td class="max-w-md truncate py-2.5 pr-4 text-xs text-muted-foreground">
 											{displayDetail(item) || '-'}
 										</td>
-										<td class="py-2.5 pr-4">
+										<td class="py-2.5 pr-4 whitespace-nowrap">
 											{#if 'active' in item}
 												<Badge variant={item.active ? 'default' : 'outline'}>
 													{item.active ? 'Aktif' : 'Nonaktif'}
@@ -907,8 +909,8 @@
 											{/if}
 										</td>
 										{#if config?.canEdit || config?.canToggleActive || config?.canDelete}
-											<td class="py-2.5 text-right">
-												<div class="flex justify-end gap-1.5">
+											<td class="py-2.5 text-right whitespace-nowrap">
+												<div class="flex shrink-0 justify-end gap-1.5">
 													{#if config?.canEdit && item.id}
 														<Button variant="outline" size="sm" onclick={() => openEditModal(item)}>
 															<Pencil class="mr-1.5 size-3.5" />

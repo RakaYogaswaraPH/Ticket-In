@@ -23,7 +23,6 @@
 		CheckCircle2,
 		CircleDot,
 		Clock3,
-		Flame,
 		FolderOpen,
 		Hourglass,
 		Inbox,
@@ -174,27 +173,22 @@
 		if (s === 'closed') {
 			return {
 				icon: CheckCircle2,
-				boxClass: 'border-emerald-200 bg-emerald-50 text-emerald-600',
-				badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+				boxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+				badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
 			};
 		}
 		if (s.includes('pending')) {
 			return {
 				icon: Hourglass,
-				boxClass: 'border-amber-200 bg-amber-50 text-amber-600',
-				badgeClass: 'bg-amber-50 text-amber-700 border border-amber-200'
+				boxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+				badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25'
 			};
 		}
 		return {
 			icon: Clock3,
-			boxClass: 'border-blue-200 bg-blue-50 text-blue-600',
-			badgeClass: 'bg-blue-50 text-blue-700 border border-blue-200'
+			boxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400',
+			badgeClass: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/25'
 		};
-	}
-
-	function isHighPriority(priority?: string): boolean {
-		const p = (priority ?? '').toLowerCase();
-		return p.includes('high') || p.includes('tinggi') || p.includes('3');
 	}
 
 	function activityVisual(item: ActivityStreamItem) {
@@ -204,14 +198,14 @@
 		if (t.includes('session')) {
 			return {
 				icon: LogIn,
-				boxClass: 'border-emerald-200/80 bg-emerald-50 text-emerald-600',
+				boxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
 				typeLabel: 'Sesi masuk'
 			};
 		}
 		if (obj.includes('article') || t.includes('note')) {
 			return {
 				icon: MessageSquareText,
-				boxClass: 'border-blue-200/80 bg-blue-50 text-blue-600',
+				boxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400',
 				typeLabel: 'Balasan tiket'
 			};
 		}
@@ -225,13 +219,13 @@
 		if (obj.includes('ticket')) {
 			return {
 				icon: TicketCheck,
-				boxClass: 'border-zinc-200 bg-[#FAF9F6] text-zinc-700',
+				boxClass: 'border-border bg-muted/60 text-foreground/80',
 				typeLabel: t === 'update' ? 'Tiket diperbarui' : item.type || 'Aktivitas tiket'
 			};
 		}
 		return {
 			icon: UserCog,
-			boxClass: 'border-amber-200/80 bg-amber-50 text-amber-700',
+			boxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400',
 			typeLabel: t === 'create' ? 'Data dibuat' : t === 'update' ? 'Data diperbarui' : item.type || 'Sistem'
 		};
 	}
@@ -257,8 +251,8 @@
 
 <div class="space-y-5">
 	<!-- Header Toolbar -->
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-2xl font-bold tracking-tight">Dashboard</h2>
 			<p class="text-sm text-muted-foreground">
 				{auth.isAgent
@@ -267,10 +261,10 @@
 			</p>
 		</div>
 
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			{#if lastUpdated}
 				<span
-					class="inline-flex items-center gap-1.5 rounded-lg border bg-white px-2.5 py-1.5 text-xs text-muted-foreground"
+					class="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs text-muted-foreground"
 				>
 					<Clock3 class="size-3.5 text-primary" />
 					{lastUpdated}
@@ -289,7 +283,7 @@
 				size="sm"
 				onclick={refreshAll}
 				disabled={auth.isAgent ? loadingMetrics : loadingMyTickets}
-				class="bg-white"
+				class="bg-card"
 			>
 				<RefreshCw
 					class="mr-1.5 size-3.5 {(auth.isAgent ? loadingMetrics : loadingMyTickets)
@@ -315,10 +309,10 @@
 		<!-- =====================================================================
 		     STAFF 3-COLUMN KPI ROW
 		     ===================================================================== -->
-		<div class="grid gap-4 sm:grid-cols-3">
+		<div class="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
 			{#if loadingMetrics && !metrics}
 				{#each [1, 2, 3] as card (card)}
-					<div class="space-y-3 rounded-2xl border bg-white p-5">
+					<div class="space-y-3 rounded-2xl border bg-card p-5">
 						<div class="flex items-center justify-between">
 							<Skeleton class="h-4 w-28" />
 							<Skeleton class="size-9 rounded-xl" />
@@ -331,7 +325,7 @@
 				<!-- 1. Total Tiket Masuk -->
 				<a
 					href="/tickets"
-					class="group flex flex-col justify-between rounded-2xl border bg-white p-5 transition-colors hover:border-primary/40"
+					class="group flex flex-col justify-between rounded-2xl border bg-card p-5 transition-colors hover:border-primary/40"
 				>
 					<div class="flex items-start justify-between gap-3">
 						<div>
@@ -355,17 +349,17 @@
 				<!-- 2. Tiket Dalam Proses -->
 				<a
 					href="/tickets"
-					class="group flex flex-col justify-between rounded-2xl border bg-white p-5 transition-colors hover:border-blue-300"
+					class="group flex flex-col justify-between rounded-2xl border bg-card p-5 transition-colors hover:border-blue-400/50"
 				>
 					<div class="flex items-start justify-between gap-3">
 						<div>
 							<p class="text-xs font-medium text-muted-foreground">Tiket Dalam Proses</p>
-							<div class="mt-2 text-3xl font-bold tracking-tight text-blue-600">
+							<div class="mt-2 text-3xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
 								{metrics ? metrics.open_count.toLocaleString('id-ID') : '—'}
 							</div>
 						</div>
 						<div
-							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/80 bg-blue-50 text-blue-600"
+							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400"
 						>
 							<FolderOpen class="size-5" />
 						</div>
@@ -375,14 +369,14 @@
 							<span class="size-1.5 rounded-full bg-blue-500"></span>
 							Sinkron tiap 30 detik
 						</span>
-						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600" />
+						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-500" />
 					</div>
 				</a>
 
 				<!-- 3. Performa Rating Agen -->
 				<a
 					href="/ratings"
-					class="group flex flex-col justify-between rounded-2xl border bg-white p-5 transition-colors hover:border-amber-300"
+					class="group flex flex-col justify-between rounded-2xl border bg-card p-5 transition-colors hover:border-amber-400/50 @lg:col-span-2 @3xl:col-span-1"
 				>
 					<div class="flex items-start justify-between gap-3">
 						<div>
@@ -395,14 +389,14 @@
 							</div>
 						</div>
 						<div
-							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-600"
+							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400"
 						>
 							<Star class="size-5 fill-amber-400 text-amber-500" />
 						</div>
 					</div>
 					<div class="mt-4 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
 						<span>{metrics ? `${metrics.agent_total_reviews} ulasan diterima` : 'Memuat...'}</span>
-						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-amber-600" />
+						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-amber-500" />
 					</div>
 				</a>
 			{/if}
@@ -411,9 +405,9 @@
 		<!-- =====================================================================
 		     STAFF 2-COLUMN WORKSPACE: RECENT TICKETS + ACTIVITY STREAM
 		     ===================================================================== -->
-		<div class="grid gap-5 lg:grid-cols-12">
+		<div class="grid gap-5 @4xl:grid-cols-12">
 			<!-- Left (7 cols): Antrean Tiket Terbaru -->
-			<section class="flex flex-col rounded-2xl border bg-white p-5 lg:col-span-7">
+			<section class="flex flex-col rounded-2xl border bg-card p-5 @4xl:col-span-7">
 				<div class="mb-4 flex items-center justify-between gap-3 border-b pb-3.5">
 					<div class="flex items-center gap-2.5">
 						<div
@@ -447,7 +441,7 @@
 							{@const StateIcon = vis.icon}
 							<a
 								href="/tickets/{t.id}"
-								class="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-[#FAF9F6]"
+								class="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-muted/60"
 							>
 								<div class="flex min-w-0 items-center gap-3">
 									<div
@@ -473,12 +467,6 @@
 												<span class="inline-flex items-center gap-1">
 													<Layers class="size-3" />
 													{t.group}
-												</span>
-											{/if}
-											{#if isHighPriority(t.priority)}
-												<span class="inline-flex items-center gap-0.5 font-medium text-red-600">
-													<Flame class="size-3" />
-													{formatPriorityLabel(t.priority)}
 												</span>
 											{/if}
 										</div>
@@ -512,11 +500,11 @@
 			</section>
 
 			<!-- Right (5 cols): Aktivitas Sistem -->
-			<section class="flex flex-col rounded-2xl border bg-white p-5 lg:col-span-5">
+			<section class="flex flex-col rounded-2xl border bg-card p-5 @4xl:col-span-5">
 				<div class="mb-4 flex items-center justify-between gap-3 border-b pb-3.5">
 					<div class="flex items-center gap-2.5">
 						<div
-							class="flex size-8 items-center justify-center rounded-lg border bg-[#FAF9F6] text-foreground"
+							class="flex size-8 items-center justify-center rounded-lg border bg-muted/60 text-foreground"
 						>
 							<Activity class="size-4 text-primary" />
 						</div>
@@ -604,30 +592,30 @@
 		<!-- =====================================================================
 		     CUSTOMER PORTAL DASHBOARD
 		     ===================================================================== -->
-		<div class="grid gap-4 sm:grid-cols-3">
+		<div class="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
 			{#if loadingMyTickets && myTickets.length === 0}
 				{#each [1, 2, 3] as card (card)}
-					<div class="space-y-2.5 rounded-2xl border bg-white p-5">
+					<div class="space-y-2.5 rounded-2xl border bg-card p-5">
 						<Skeleton class="h-4 w-32" />
 						<Skeleton class="h-8 w-16" />
 						<Skeleton class="h-3 w-40" />
 					</div>
 				{/each}
 			{:else}
-				<div class="rounded-2xl border bg-white p-5">
+				<div class="rounded-2xl border bg-card p-5">
 					<div class="flex items-start justify-between">
 						<div>
 							<p class="text-xs font-medium text-muted-foreground">Total Laporan Saya</p>
 							<div class="mt-2 text-3xl font-bold tracking-tight">{myTickets.length}</div>
 						</div>
-						<div class="flex size-10 items-center justify-center rounded-xl border bg-[#FAF9F6] text-foreground">
+						<div class="flex size-10 items-center justify-center rounded-xl border bg-muted/60 text-foreground">
 							<Layers class="size-5" />
 						</div>
 					</div>
 					<p class="mt-3 text-xs text-muted-foreground">Seluruh tiket yang pernah diajukan</p>
 				</div>
 
-				<div class="rounded-2xl border bg-white p-5">
+				<div class="rounded-2xl border bg-card p-5">
 					<div class="flex items-start justify-between">
 						<div>
 							<p class="text-xs font-medium text-muted-foreground">Sedang Ditangani</p>
@@ -644,16 +632,16 @@
 					<p class="mt-3 text-xs text-muted-foreground">Dalam antrean atau proses pengerjaan</p>
 				</div>
 
-				<div class="rounded-2xl border bg-white p-5">
+				<div class="rounded-2xl border bg-card p-5 @lg:col-span-2 @3xl:col-span-1">
 					<div class="flex items-start justify-between">
 						<div>
 							<p class="text-xs font-medium text-muted-foreground">Selesai Ditangani</p>
-							<div class="mt-2 text-3xl font-bold tracking-tight text-emerald-600">
+							<div class="mt-2 text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
 								{myClosedCount}
 							</div>
 						</div>
 						<div
-							class="flex size-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600"
+							class="flex size-10 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 						>
 							<CheckCircle2 class="size-5" />
 						</div>
@@ -663,7 +651,7 @@
 			{/if}
 		</div>
 
-		<section class="rounded-2xl border bg-white p-5">
+		<section class="rounded-2xl border bg-card p-5">
 			<div class="mb-4 flex items-center justify-between gap-4 border-b pb-3.5">
 				<div class="flex items-center gap-2.5">
 					<div
@@ -699,7 +687,7 @@
 						{@const StateIcon = vis.icon}
 						<a
 							href="/tickets/{t.id}"
-							class="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-[#FAF9F6]"
+							class="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-muted/60"
 						>
 							<div class="flex min-w-0 items-center gap-3">
 								<div

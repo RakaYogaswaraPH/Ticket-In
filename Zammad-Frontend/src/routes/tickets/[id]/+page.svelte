@@ -72,6 +72,9 @@
 	let fileInput: HTMLInputElement | undefined = $state();
 	let lightboxImage = $state<{ url: string; filename: string; size?: string | number } | null>(null);
 	let draftRatings = $state<Record<number, { rating: number; comment: string }>>({});
+	let hoverRatings = $state<Record<number, number>>({});
+	let ratingWarning = $state<string | null>(null);
+	let lastDraftTicketId = $state<string | null>(null);
 
 	let loading = $state(true);
 	let sendingReply = $state(false);
@@ -148,14 +151,29 @@
 					.get<TicketRatingDetail>(`/api/v1/ticket_ratings/${ticketId}`)
 					.then((res) => {
 						ratingDetail = res;
-						const nextDraft: Record<number, { rating: number; comment: string }> = {};
-						for (const ag of res.participating_agents) {
-							nextDraft[ag.id] = { rating: 5, comment: '' };
+						const switchedTicket = lastDraftTicketId !== String(ticketId);
+						if (switchedTicket) {
+							lastDraftTicketId = String(ticketId);
+							hoverRatings = {};
+							ratingWarning = null;
 						}
-						draftRatings = nextDraft;
+						const nextDraft: Record<number, { rating: number; comment: string }> = {};
+						let changed = switchedTicket;
+						for (const ag of res.participating_agents) {
+							const existing = switchedTicket ? undefined : draftRatings[ag.id];
+							if (existing) {
+								nextDraft[ag.id] = existing;
+							} else {
+								nextDraft[ag.id] = { rating: 0, comment: '' };
+								changed = true;
+							}
+						}
+						if (changed || Object.keys(draftRatings).length !== Object.keys(nextDraft).length) {
+							draftRatings = nextDraft;
+						}
 					})
 					.catch(() => {
-						ratingDetail = null;
+						if (!silent) ratingDetail = null;
 					})
 			);
 
@@ -297,7 +315,20 @@
 		event.preventDefault();
 		if (!ratingDetail) return;
 
+		const unratedAgents = ratingDetail.participating_agents.filter(
+			(ag) => (draftRatings[ag.id]?.rating ?? 0) < 1
+		);
+		if (unratedAgents.length > 0) {
+			const names = unratedAgents.map((a) => a.fullname || a.firstname).join(', ');
+			ratingWarning =
+				ratingDetail.participating_agents.length > 1
+					? `Silakan pilih penilaian bintang (1–5) untuk ${names} terlebih dahulu.`
+					: 'Silakan pilih penilaian bintang (1–5) terlebih dahulu sebelum mengirim.';
+			return;
+		}
+
 		submittingRating = true;
+		ratingWarning = null;
 		errorMessage = null;
 		clearSuccess();
 
@@ -402,7 +433,7 @@
 
 <div class="-mt-4 space-y-6 lg:-mt-6">
 	<div
-		class="sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b bg-[#FAF9F6]/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6"
+		class="sticky top-16 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-5 sm:px-5 lg:-mx-6 lg:px-6"
 	>
 		<div class="flex min-w-0 flex-1 items-center gap-3">
 			<Button variant="outline" size="icon" href="/tickets" aria-label="Kembali" class="shrink-0">
@@ -445,8 +476,8 @@
 	{/if}
 
 	{#if loading && !ticket}
-		<div class="grid gap-6 lg:grid-cols-3">
-			<div class="space-y-4 lg:col-span-2">
+		<div class="grid gap-6 @4xl:grid-cols-3">
+			<div class="space-y-4 @4xl:col-span-2">
 				{#each [1, 2] as item (item)}
 					<Card.Root>
 						<Card.Header class="space-y-2 pb-2">
@@ -471,9 +502,9 @@
 			</div>
 		</div>
 	{:else if ticket}
-		<div class="animate-brisk-fade-up grid gap-6 lg:grid-cols-3">
+		<div class="animate-brisk-fade-up grid gap-6 @4xl:grid-cols-3">
 			<!-- Left: Clean Chat Bubbles Directly on Page (no outer Card wrapper) -->
-			<div class="space-y-6 lg:col-span-2">
+			<div class="min-w-0 space-y-6 @4xl:col-span-2">
 				<div class="space-y-3">
 					{#if articles.length === 0}
 						<Card.Root>
@@ -516,10 +547,10 @@
 
 								<div
 									class="min-w-[140px] max-w-[85%] rounded-2xl border px-3.5 py-2.5 shadow-2xs sm:max-w-[76%] sm:px-4 {article.internal
-										? 'border-amber-300 bg-amber-50 text-foreground'
+										? 'border-amber-500/40 bg-amber-500/10 text-foreground'
 										: isMe
 											? 'rounded-tr-xs border-primary/25 bg-accent text-foreground'
-											: 'rounded-tl-xs border-border bg-white text-foreground'}"
+											: 'rounded-tl-xs border-border bg-card text-foreground'}"
 								>
 									<div class="mb-1 flex flex-wrap items-center gap-2">
 										<span class="text-xs font-bold {isMe ? 'text-accent-foreground' : 'text-foreground'}">
@@ -528,7 +559,7 @@
 										{#if article.internal}
 											<Badge
 												variant="outline"
-												class="h-4 gap-1 border-amber-500/50 px-1.5 text-[10px] text-amber-800"
+												class="h-4 gap-1 border-amber-500/50 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
 											>
 												<Lock class="size-2.5" />
 												Internal
@@ -537,7 +568,7 @@
 									</div>
 
 									{#if article.content_type?.includes('html')}
-										<div class="prose prose-sm max-w-none break-words text-sm leading-relaxed">
+										<div class="prose prose-sm dark:prose-invert max-w-none break-words text-sm leading-relaxed">
 											{@html sanitizeHtml(article.body)}
 										</div>
 									{:else}
@@ -621,7 +652,7 @@
 
 				<!-- Compact Sticky Reply Composer -->
 				<div
-					class="sticky bottom-3 z-20 rounded-xl border bg-white/95 p-3 shadow-lg shadow-black/[0.06] backdrop-blur-md"
+					class="sticky bottom-3 z-20 rounded-xl border bg-card/95 p-3 shadow-lg shadow-black/[0.06] backdrop-blur-md"
 				>
 					{#if successMessage}
 						<div
@@ -737,9 +768,9 @@
 				</div>
 			</div>
 
-			<!-- Right: Metadata, SLA, Properties & Rating (Sticky on desktop) -->
+			<!-- Right: Metadata, SLA, Properties & Rating (Sticky when container has 2-col width) -->
 			<div
-				class="space-y-6 lg:sticky lg:top-36 lg:max-h-[calc(100vh-10rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
+				class="space-y-6 @4xl:sticky @4xl:top-36 @4xl:max-h-[calc(100vh-10rem)] @4xl:self-start @4xl:overflow-y-auto @4xl:pr-1"
 			>
 				<Card.Root>
 					<Card.Header>
@@ -750,9 +781,17 @@
 							<span class="text-muted-foreground">Customer</span>
 							<span class="font-medium">{ticket.customer ?? '-'}</span>
 						</div>
-						<div class="flex justify-between">
-							<span class="text-muted-foreground">Agent</span>
-							<span class="font-medium">{ticket.owner ?? 'Unassigned'}</span>
+						<div class="flex justify-between gap-3">
+							<span class="shrink-0 text-muted-foreground">Agent</span>
+							<span class="truncate font-medium">
+								{ticket.handled_by ||
+									(ticket.owner && ticket.owner !== '-' ? ticket.owner : null) ||
+									(ticket.updated_by &&
+									ticket.updated_by !== '-' &&
+									ticket.updated_by !== ticket.customer
+										? ticket.updated_by
+										: 'Belum ditugaskan')}
+							</span>
 						</div>
 						<div class="flex justify-between">
 							<span class="text-muted-foreground">Group</span>
@@ -873,24 +912,74 @@
 								</div>
 							{:else if ratingDetail.can_rate}
 								<form onsubmit={handleSubmitRating} class="space-y-3">
+									{#if ratingWarning}
+										<div
+											transition:fade={{ duration: 150 }}
+											role="alert"
+											class="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-200"
+										>
+											<AlertCircle class="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+											<span>{ratingWarning}</span>
+										</div>
+									{/if}
+
 									{#each ratingDetail.participating_agents as agent (agent.id)}
-										<div class="space-y-2 rounded-md border p-3">
-											<div class="text-sm font-medium">
-												{agent.fullname || agent.firstname}
+										{@const selectedStar = draftRatings[agent.id]?.rating ?? 0}
+										{@const activeStar = hoverRatings[agent.id] || selectedStar}
+										{@const missingStar = Boolean(ratingWarning && selectedStar < 1)}
+										<div
+											class="space-y-2 rounded-xl border p-3 transition-colors {missingStar
+												? 'border-amber-500/60 bg-amber-500/10'
+												: ''}"
+										>
+											<div class="flex items-center justify-between gap-2">
+												<span class="text-sm font-medium">
+													{agent.fullname || agent.firstname}
+												</span>
+												{#if selectedStar > 0}
+													<span class="text-xs font-semibold text-amber-600">
+														{selectedStar} / 5 ★
+													</span>
+												{:else}
+													<span class="text-[11px] text-muted-foreground">Belum dipilih</span>
+												{/if}
 											</div>
-											<div class="flex gap-1">
+											<div
+												class="flex gap-1"
+												role="group"
+												aria-label="Penilaian bintang untuk {agent.fullname || agent.firstname}"
+												onmouseleave={() => {
+													hoverRatings[agent.id] = 0;
+												}}
+											>
 												{#each [1, 2, 3, 4, 5] as star (star)}
 													<button
 														type="button"
-														onclick={() => {
-															if (draftRatings[agent.id]) draftRatings[agent.id].rating = star;
+														aria-label="{star} bintang"
+														onmouseenter={() => {
+															hoverRatings[agent.id] = star;
 														}}
-														class="rounded p-1 hover:bg-muted"
+														onclick={() => {
+															if (!draftRatings[agent.id]) {
+																draftRatings[agent.id] = { rating: star, comment: '' };
+															} else {
+																draftRatings[agent.id].rating = star;
+															}
+															if (
+																ratingWarning &&
+																ratingDetail?.participating_agents.every(
+																	(ag) => (draftRatings[ag.id]?.rating ?? 0) >= 1
+																)
+															) {
+																ratingWarning = null;
+															}
+														}}
+														class="rounded-md p-1 transition-transform hover:scale-110 hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
 													>
 														<Star
-															class="size-4 {star <= (draftRatings[agent.id]?.rating ?? 5)
-																? 'fill-amber-500 text-amber-500'
-																: 'text-muted-foreground'}"
+															class="size-5 transition-colors {star <= activeStar
+																? 'fill-amber-400 text-amber-500'
+																: 'text-muted-foreground/45 hover:text-amber-400'}"
 														/>
 													</button>
 												{/each}
@@ -900,8 +989,11 @@
 												placeholder="Komentar (opsional)..."
 												value={draftRatings[agent.id]?.comment ?? ''}
 												oninput={(e) => {
-													if (draftRatings[agent.id]) {
-														draftRatings[agent.id].comment = e.currentTarget.value;
+													const val = e.currentTarget.value;
+													if (!draftRatings[agent.id]) {
+														draftRatings[agent.id] = { rating: 0, comment: val };
+													} else {
+														draftRatings[agent.id].comment = val;
 													}
 												}}
 											/>

@@ -203,17 +203,17 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Users Management</h2>
 			<p class="text-sm text-muted-foreground">Kelola akun Admin, Agent, dan Customer.</p>
 		</div>
-		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={loadData} disabled={loading}>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadData} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
-			<Button size="sm" onclick={() => (showCreate = true)}>
+			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={() => (showCreate = true)}>
 				<Plus class="mr-2 size-4" />
 				Tambah User
 			</Button>
@@ -221,7 +221,7 @@
 	</div>
 
 	<Card.Root>
-		<Card.Content class="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
+		<Card.Content class="flex flex-col gap-3 pt-6 @2xl:flex-row @2xl:items-center @2xl:justify-between">
 			<div class="flex flex-wrap gap-1.5">
 				{#each ['all', 'Admin', 'Agent', 'Customer'] as r (r)}
 					<Button
@@ -233,7 +233,7 @@
 					</Button>
 				{/each}
 			</div>
-			<div class="relative w-full sm:w-72">
+			<div class="relative w-full shrink-0 @2xl:w-68">
 				<Search class="absolute top-2.5 left-3 size-4 text-muted-foreground" />
 				<Input type="text" bind:value={search} placeholder="Cari nama, login, email..." class="pl-9" />
 			</div>
@@ -248,7 +248,7 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
@@ -257,7 +257,7 @@
 	<Card.Root>
 		<Card.Content class="pt-6">
 			<div class="overflow-x-auto">
-				<table class="w-full text-left text-sm">
+				<table class="w-full min-w-[640px] text-left text-sm">
 					<thead class="border-b text-xs text-muted-foreground uppercase">
 						<tr>
 							<th class="w-12 py-2 pr-3">No.</th>
@@ -279,8 +279,8 @@
 						{:else}
 							{#each filteredUsers as u, idx (u.id)}
 								<tr class="animate-brisk-fade-up hover:bg-muted/40">
-									<td class="py-2.5 pr-3 font-mono text-xs text-muted-foreground">{idx + 1}</td>
-									<td class="py-2.5 pr-4 font-medium">{u.login}</td>
+									<td class="py-2.5 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{idx + 1}</td>
+									<td class="py-2.5 pr-4 font-medium whitespace-nowrap">{u.login}</td>
 									<td class="py-2.5 pr-4">{[u.firstname, u.lastname].filter(Boolean).join(' ') || '-'}</td>
 									<td class="py-2.5 pr-4 text-xs text-muted-foreground">{u.email || '-'}</td>
 									<td class="py-2.5 pr-4">
@@ -290,13 +290,13 @@
 											{/each}
 										</div>
 									</td>
-									<td class="py-2.5 pr-4">
+									<td class="py-2.5 pr-4 whitespace-nowrap">
 										<Badge variant={u.active ? 'default' : 'outline'}>
 											{u.active ? 'Aktif' : 'Nonaktif'}
 										</Badge>
 									</td>
-									<td class="py-2.5">
-										<div class="flex items-center gap-1.5">
+									<td class="py-2.5 whitespace-nowrap">
+										<div class="flex shrink-0 items-center gap-1.5">
 											<Button variant="outline" size="sm" onclick={() => openEditModal(u)}>
 												<Pencil class="mr-1.5 size-3.5" />
 												Edit

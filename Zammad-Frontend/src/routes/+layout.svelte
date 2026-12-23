@@ -7,6 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { theme } from '#lib/stores/theme.svelte.js';
 	import { isDesktopModeForced, isMobileDevice } from '#lib/utils/mobile.js';
 	import AppShell from '#lib/components/layout/AppShell.svelte';
 	import PoweredByZammad from '#lib/components/brand/PoweredByZammad.svelte';
@@ -175,6 +176,8 @@
 
 {#if !isMobileRoute && preloaderDone && branding.config.show_powered_by}
 	<div transition:fade={{ duration: 340, easing: cubicOut }}>
-		<PoweredByZammad dark={isLoginRoute && branding.config.login_theme === 'dark'} />
+		<PoweredByZammad
+			dark={isLoginRoute ? branding.config.login_theme === 'dark' : theme.isDark}
+		/>
 	</div>
 {/if}

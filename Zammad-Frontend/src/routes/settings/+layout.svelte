@@ -28,13 +28,15 @@
 		</Card.Header>
 	</Card.Root>
 {:else}
-	<div class="flex flex-col gap-6 lg:flex-row">
+	<div class="flex flex-col gap-5 @4xl:flex-row">
 		<!-- Complete Zammad Settings Sub-Navigation (Outer rounded shell clips scrollbar cleanly) -->
-		<aside class="w-full shrink-0 lg:w-60">
+		<aside class="w-full shrink-0 @4xl:w-58">
 			<div
-				class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-2xs ring-1 ring-foreground/5 lg:sticky lg:top-20"
+				class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-2xs ring-1 ring-foreground/5 @4xl:sticky @4xl:top-20"
 			>
-				<div class="settings-nav-scroll max-h-[calc(100vh-7rem)] overflow-y-auto p-2.5">
+				<div
+					class="settings-nav-scroll max-h-56 overflow-y-auto p-2.5 @4xl:max-h-[calc(100vh-7rem)]"
+				>
 					{#each settingsCategories as cat, idx (cat.title)}
 						<div class={idx > 0 ? 'mt-3 border-t pt-2.5' : ''}>
 							<div
@@ -45,7 +47,7 @@
 								{/if}
 								<span>{cat.title}</span>
 							</div>
-							<nav class="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
+							<nav class="mt-1.5 grid grid-cols-2 gap-1.5 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-1">
 								{#each cat.items as sec (sec.href)}
 									<a
 										href={sec.href}
@@ -64,8 +66,8 @@
 			</div>
 		</aside>
 
-		<!-- Settings Content (only content animates, sidebar stays still) -->
-		<div class="min-w-0 flex-1">
+		<!-- Settings Content (own @container so sub-pages adapt to actual remaining pane width) -->
+		<div class="@container min-w-0 flex-1">
 			{#key page.url.pathname}
 				<div in:fly={{ y: 6, duration: 180, easing: cubicOut }}>
 					{@render children()}

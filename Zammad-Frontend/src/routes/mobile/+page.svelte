@@ -75,7 +75,7 @@
 		<button
 			type="button"
 			onclick={() => loadTickets(false)}
-			class="inline-flex items-center gap-1 rounded-lg border bg-white px-2.5 py-1.5 text-xs font-medium text-foreground shadow-2xs"
+			class="inline-flex items-center gap-1 rounded-lg border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-2xs"
 		>
 			<RefreshCw class="size-3.5 {loading ? 'animate-spin' : ''}" />
 			<span>Muat Ulang</span>
@@ -87,7 +87,7 @@
 		<Input
 			bind:value={query}
 			placeholder="Cari #nomor atau judul tiket..."
-			class="h-10 bg-white pl-9 text-sm"
+			class="h-10 bg-card pl-9 text-sm"
 		/>
 	</div>
 
@@ -102,7 +102,7 @@
 				onclick={() => (filter = tab.id as 'all' | 'open' | 'closed')}
 				class="rounded-full px-3 py-1 text-xs font-medium transition-colors {filter === tab.id
 					? 'bg-primary text-primary-foreground'
-					: 'border bg-white text-muted-foreground'}"
+					: 'border bg-card text-muted-foreground'}"
 			>
 				{tab.label}
 			</button>
@@ -119,7 +119,7 @@
 	{#if loading}
 		<div class="space-y-2.5">
 			{#each [1, 2, 3, 4] as item (item)}
-				<div class="rounded-xl border bg-white p-3.5 space-y-2">
+				<div class="rounded-xl border bg-card p-3.5 space-y-2">
 					<Skeleton class="h-4 w-24" />
 					<Skeleton class="h-4 w-3/4" />
 					<Skeleton class="h-3 w-1/2" />
@@ -127,7 +127,7 @@
 			{/each}
 		</div>
 	{:else if filtered.length === 0}
-		<div class="rounded-xl border bg-white py-10 text-center text-xs text-muted-foreground">
+		<div class="rounded-xl border bg-card py-10 text-center text-xs text-muted-foreground">
 			Tidak ada tiket ditemukan.
 		</div>
 	{:else}
@@ -135,7 +135,7 @@
 			{#each filtered as ticket (ticket.id)}
 				<a
 					href="/mobile/tickets/{ticket.id}"
-					class="flex items-center justify-between gap-2 rounded-xl border bg-white p-3.5 shadow-2xs transition-colors active:bg-muted/40"
+					class="flex items-center justify-between gap-2 rounded-xl border bg-card p-3.5 shadow-2xs transition-colors active:bg-muted/40"
 				>
 					<div class="min-w-0 flex-1 space-y-1">
 						<div class="flex items-center gap-1.5">

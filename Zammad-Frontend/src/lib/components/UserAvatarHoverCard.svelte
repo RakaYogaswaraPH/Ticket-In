@@ -108,7 +108,7 @@
 	<button
 		type="button"
 		aria-label="Profil {name}"
-		class="flex size-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border bg-white text-[11px] font-bold text-primary transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+		class="flex size-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border bg-card text-[11px] font-bold text-primary transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 	>
 		{#if avatarHash}
 			<img src="/api/v1/users/image/{avatarHash}" alt={name} class="size-full object-cover" />
@@ -186,17 +186,17 @@
 				</div>
 
 				{#if display.is_staff}
-					<div class="mt-2.5 flex items-center justify-between rounded-lg bg-amber-50 px-2.5 py-2 text-xs">
-						<div class="flex items-center gap-1.5 font-medium text-amber-900">
+					<div class="mt-2.5 flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-xs">
+						<div class="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
 							<Star class="size-3.5 fill-amber-400 text-amber-500" />
 							<span>Rating Layanan</span>
 						</div>
-						<div class="font-semibold text-amber-950">
+						<div class="font-semibold text-amber-950 dark:text-amber-100">
 							{#if (display.total_ratings ?? 0) > 0}
 								{(display.average_rating ?? 0).toFixed(1)} / 5.0
-								<span class="font-normal text-amber-700">({display.total_ratings})</span>
+								<span class="font-normal text-amber-700 dark:text-amber-300">({display.total_ratings})</span>
 							{:else}
-								<span class="font-normal text-amber-700">Belum ada ulasan</span>
+								<span class="font-normal text-amber-700 dark:text-amber-300">Belum ada ulasan</span>
 							{/if}
 						</div>
 					</div>

@@ -142,8 +142,8 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-2xl font-bold tracking-tight">
 				{auth.isAgent ? 'Performa Rating Saya' : 'Beri Rating Layanan'}
 			</h2>
@@ -158,6 +158,7 @@
 			<Button
 				variant="outline"
 				size="sm"
+				class="shrink-0 self-start @xl:self-center"
 				onclick={loadCustomerClosedTickets}
 				disabled={loadingCustomer}
 			>
@@ -177,7 +178,7 @@
 				<span>{summaryError}</span>
 			</div>
 		{:else if loadingSummary}
-			<div class="grid gap-4 lg:grid-cols-3">
+			<div class="grid gap-4 @3xl:grid-cols-3">
 				<Card.Root>
 					<Card.Header class="space-y-2">
 						<Skeleton class="h-4 w-32" />
@@ -188,7 +189,7 @@
 						<Skeleton class="h-3 w-40" />
 					</Card.Content>
 				</Card.Root>
-				<Card.Root class="lg:col-span-2">
+				<Card.Root class="@3xl:col-span-2">
 					<Card.Header><Skeleton class="h-5 w-36" /></Card.Header>
 					<Card.Content class="space-y-3">
 						{#each [1, 2, 3, 4, 5] as row (row)}
@@ -210,7 +211,7 @@
 				</Card.Content>
 			</Card.Root>
 		{:else if summary && summary.is_agent}
-			<div class="animate-brisk-fade-up grid gap-4 lg:grid-cols-3">
+			<div class="animate-brisk-fade-up grid gap-4 @3xl:grid-cols-3">
 				<Card.Root>
 					<Card.Header>
 						<Card.Description>Rata-Rata Rating Anda</Card.Description>
@@ -235,7 +236,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="lg:col-span-2">
+				<Card.Root class="@3xl:col-span-2">
 					<Card.Header>
 						<Card.Title class="text-base">Distribusi Bintang</Card.Title>
 					</Card.Header>
@@ -295,7 +296,7 @@
 		{/if}
 
 		{#if submitSuccess}
-			<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+			<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 				<CheckCircle2 class="size-4 shrink-0" />
 				<span>{submitSuccess}</span>
 			</div>

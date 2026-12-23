@@ -215,12 +215,12 @@
 
 <div class="-mt-3 space-y-3">
 	<div
-		class="sticky top-13 z-20 -mx-3.5 flex items-center gap-2 border-b bg-[#FAF9F6]/95 px-3.5 py-2.5 backdrop-blur-md"
+		class="sticky top-13 z-20 -mx-3.5 flex items-center gap-2 border-b bg-background/95 px-3.5 py-2.5 backdrop-blur-md"
 	>
 		<a
 			href="/mobile"
 			aria-label="Kembali"
-			class="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-white"
+			class="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-card"
 		>
 			<ArrowLeft class="size-4" />
 		</a>
@@ -274,13 +274,13 @@
 					<div
 						class="max-w-[78%] rounded-2xl border px-3 py-2 text-xs shadow-2xs {isMe
 							? 'rounded-tr-xs border-primary/25 bg-accent'
-							: 'rounded-tl-xs bg-white'}"
+							: 'rounded-tl-xs bg-card'}"
 					>
 						<p class="mb-0.5 text-[11px] font-bold {isMe ? 'text-accent-foreground' : 'text-foreground'}">
 							{senderName}
 						</p>
 						{#if article.content_type?.includes('html')}
-							<div class="prose prose-xs max-w-none break-words leading-relaxed">
+							<div class="prose prose-xs dark:prose-invert max-w-none break-words leading-relaxed">
 								{@html sanitizeHtml(article.body)}
 							</div>
 						{:else}
@@ -310,7 +310,7 @@
 										<a
 											href={attachmentUrl(article.id, att, false)}
 											download={att.filename}
-											class="flex items-center gap-2 rounded-lg border bg-white/80 px-2 py-1.5 text-[11px]"
+											class="flex items-center gap-2 rounded-lg border bg-background/80 px-2 py-1.5 text-[11px]"
 										>
 											<FileText class="size-3.5 shrink-0 text-primary" />
 											<span class="min-w-0 flex-1 truncate">{att.filename}</span>
@@ -337,23 +337,23 @@
 		<!-- Sticky Mobile Reply Box -->
 		<form
 			onsubmit={handleSend}
-			class="sticky bottom-16 z-20 space-y-2 rounded-xl border bg-white/95 p-2.5 shadow-md shadow-black/5 backdrop-blur-md"
+			class="sticky bottom-16 z-20 space-y-2 rounded-xl border bg-card/95 p-2.5 shadow-md shadow-black/5 backdrop-blur-md"
 		>
 			{#if successMessage}
 				<div
 					transition:fly={{ y: 8, duration: 220, easing: cubicOut }}
 					role="status"
-					class="absolute inset-x-0 bottom-full mb-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-3 py-2 text-xs font-medium text-emerald-800 shadow-md shadow-emerald-900/5 backdrop-blur-md"
+					class="absolute inset-x-0 bottom-full mb-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-3 py-2 text-xs font-medium text-emerald-800 shadow-md shadow-emerald-900/5 backdrop-blur-md dark:bg-emerald-950/90 dark:text-emerald-200"
 				>
 					<div class="flex items-center gap-2">
-						<CheckCircle2 class="size-3.5 shrink-0 text-emerald-600" />
+						<CheckCircle2 class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 						<span>{successMessage}</span>
 					</div>
 					<button
 						type="button"
 						onclick={clearSuccess}
 						aria-label="Tutup notifikasi"
-						class="rounded p-0.5 text-emerald-700/70 transition-colors hover:bg-emerald-500/15 hover:text-emerald-900"
+						class="rounded p-0.5 text-emerald-700/70 transition-colors hover:bg-emerald-500/15 hover:text-emerald-900 dark:text-emerald-300/70"
 					>
 						<X class="size-3.5" />
 					</button>
@@ -362,7 +362,7 @@
 			{#if showStatus && auth.isAgent && ticket && states.length > 0}
 				<div
 					transition:slide={{ duration: 200, easing: cubicOut }}
-					class="space-y-2 rounded-lg border bg-[#FAF9F6] p-2.5 text-xs"
+					class="space-y-2 rounded-lg border bg-background p-2.5 text-xs"
 				>
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-semibold text-foreground">Pilih Status Tiket</span>
@@ -385,7 +385,7 @@
 								onclick={() => (editStateId = String(st.id))}
 								class="rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-all duration-150 active:scale-95 {selected
 									? 'border-primary bg-primary text-primary-foreground shadow-2xs'
-									: 'bg-white text-foreground hover:border-primary/50'}"
+									: 'bg-card text-foreground hover:border-primary/50'}"
 							>
 								{st.name}
 							</button>
@@ -397,7 +397,7 @@
 			{#if showSla && auth.isAgent}
 				<div
 					transition:slide={{ duration: 200, easing: cubicOut }}
-					class="flex items-center justify-between gap-2 rounded-lg border bg-[#FAF9F6] px-2.5 py-2 text-[11px]"
+					class="flex items-center justify-between gap-2 rounded-lg border bg-background px-2.5 py-2 text-[11px]"
 				>
 					<div class="flex items-center gap-1.5 font-semibold text-foreground">
 						<Clock class="size-3.5 text-primary" />

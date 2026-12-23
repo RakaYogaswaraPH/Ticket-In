@@ -96,7 +96,7 @@
 		</div>
 	{/if}
 
-	<form onsubmit={handleSubmit} class="space-y-3.5 rounded-xl border bg-white p-4 shadow-2xs">
+	<form onsubmit={handleSubmit} class="space-y-3.5 rounded-xl border bg-card p-4 shadow-2xs">
 		<div class="space-y-1.5">
 			<Label for="m-title">Judul Keluhan</Label>
 			<Input

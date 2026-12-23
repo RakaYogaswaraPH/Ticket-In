@@ -75,8 +75,22 @@ class TicketRatingsController < ApplicationController
       return render json: { error: 'Data rating tidak boleh kosong.' }, status: :unprocessable_entity
     end
 
-    # Validasi bahwa agent yang dinilai memang berpartisipasi
-    allowed_agent_ids = TicketRating.participating_agents(ticket).pluck(:id)
+    # Validasi bahwa agent yang dinilai memang berpartisipasi dan setiap agent memiliki bintang 1..5
+    participating_agents = TicketRating.participating_agents(ticket)
+    allowed_agent_ids = participating_agents.map(&:id)
+    missing_agents = participating_agents.select do |ag|
+      raw = ratings_map[ag.id.to_s] || ratings_map[ag.id]
+      val = raw.is_a?(Hash) ? (raw[:rating] || raw['rating']).to_i : 0
+      val < 1 || val > 5
+    end
+
+    if missing_agents.any?
+      names = missing_agents.map { |a| a.fullname.presence || a.firstname }.join(', ')
+      return render json: {
+        error: "Silakan pilih penilaian bintang (1–5) untuk #{names} terlebih dahulu."
+      }, status: :unprocessable_entity
+    end
+
     saved_records = []
 
     ActiveRecord::Base.transaction do
@@ -100,6 +114,10 @@ class TicketRatingsController < ApplicationController
         record.save!
         saved_records << record
       end
+    end
+
+    if saved_records.empty?
+      return render json: { error: 'Silakan pilih penilaian bintang (1–5) terlebih dahulu.' }, status: :unprocessable_entity
     end
 
     render json: {

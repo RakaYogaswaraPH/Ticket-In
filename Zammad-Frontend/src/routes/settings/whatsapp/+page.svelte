@@ -282,19 +282,19 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">WhatsApp Accounts</h2>
 			<p class="text-sm text-muted-foreground">
 				Hubungkan akun WhatsApp Business (Meta Cloud API) untuk menerima dan membalas pesan tiket.
 			</p>
 		</div>
-		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={loadData} disabled={loading}>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadData} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
-			<Button size="sm" onclick={openAddModal}>
+			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openAddModal}>
 				<Plus class="mr-2 size-4" />
 				Add Account
 			</Button>
@@ -309,7 +309,7 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
@@ -337,8 +337,8 @@
 					{#each channels as ch (ch.id)}
 						{@const webhookUrl = getWebhookUrl(ch)}
 						<div class="space-y-3 py-4">
-							<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-								<div class="space-y-1">
+							<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+								<div class="min-w-0 flex-1 space-y-1">
 									<div class="flex flex-wrap items-center gap-2">
 										<span class="font-semibold">
 											{ch.options?.name ?? 'WhatsApp Business'}
@@ -353,13 +353,13 @@
 											{ch.active ? 'Aktif' : 'Nonaktif'}
 										</Badge>
 									</div>
-									<p class="text-xs text-muted-foreground">
+									<p class="text-xs break-all text-muted-foreground">
 										Group tujuan: <strong>{groupName(ch.group_id)}</strong> • Business ID:
 										<span class="font-mono">{ch.options?.business_id ?? '-'}</span>
 									</p>
 								</div>
 
-								<div class="flex items-center gap-2">
+								<div class="flex shrink-0 flex-wrap items-center gap-2">
 									<Button variant="outline" size="sm" onclick={() => openEditModal(ch)}>
 										<Pencil class="mr-1.5 size-3.5" />
 										Edit
@@ -379,11 +379,11 @@
 							</div>
 
 							<!-- Meta Webhook Credentials Box -->
-							<div class="grid gap-2 rounded-lg border bg-muted/40 p-3 text-xs sm:grid-cols-2">
-								<div class="space-y-1">
+							<div class="grid gap-2 rounded-lg border bg-muted/40 p-3 text-xs @xl:grid-cols-2">
+								<div class="min-w-0 space-y-1">
 									<div class="font-medium text-muted-foreground">Callback URL (Meta Webhook)</div>
-									<div class="flex items-center gap-1.5">
-										<code class="flex-1 truncate rounded bg-background px-2 py-1 font-mono">
+									<div class="flex min-w-0 items-center gap-1.5">
+										<code class="min-w-0 flex-1 truncate rounded bg-background px-2 py-1 font-mono">
 											{webhookUrl}
 										</code>
 										<Button
@@ -397,10 +397,10 @@
 										</Button>
 									</div>
 								</div>
-								<div class="space-y-1">
+								<div class="min-w-0 space-y-1">
 									<div class="font-medium text-muted-foreground">Verify Token</div>
-									<div class="flex items-center gap-1.5">
-										<code class="flex-1 truncate rounded bg-background px-2 py-1 font-mono">
+									<div class="flex min-w-0 items-center gap-1.5">
+										<code class="min-w-0 flex-1 truncate rounded bg-background px-2 py-1 font-mono">
 											{ch.options?.verify_token ?? '-'}
 										</code>
 										<Button

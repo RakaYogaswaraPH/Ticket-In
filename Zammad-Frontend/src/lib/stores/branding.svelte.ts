@@ -1,4 +1,5 @@
 import { api } from '#lib/api/client.js';
+import { theme, type ColorMode } from '#lib/stores/theme.svelte.js';
 
 export type LogoMode = 'icon' | 'image';
 export type LogoIconKey =
@@ -302,19 +303,38 @@ export function getLogoIconSvg(icon: LogoIconKey): string {
 	);
 }
 
-export function applyThemeToDocument(cfg: BrandingConfig): void {
+export function applyThemeToDocument(
+	cfg: BrandingConfig,
+	modeOverride?: ColorMode
+): void {
 	if (typeof document === 'undefined') return;
 
 	const root = document.documentElement;
-	const primary = cfg.accent_color;
+	const isDark =
+		modeOverride !== undefined
+			? modeOverride === 'dark'
+			: theme.mode === 'dark' || root.classList.contains('dark');
+
+	root.classList.toggle('dark', isDark);
+	root.dataset.colorMode = isDark ? 'dark' : 'light';
+	root.style.colorScheme = isDark ? 'dark' : 'light';
+
+	let primary = cfg.accent_color;
+	// If accent is very dark (e.g. Obsidian Mono #27272A) while in dark mode, lift it so buttons & active states stay crisp
+	const [pr, pg, pb] = parseHexRgb(primary);
+	const roughLuma = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
+	if (isDark && roughLuma < 0.24) {
+		primary = mixHex(primary, '#F4F4F5', 0.22);
+	}
+
 	const primaryFg = pickReadableForeground(primary);
-	const brandHover = mixHex(primary, '#000000', 0.86);
+	const brandHover = isDark ? mixHex(primary, '#FFFFFF', 0.88) : mixHex(primary, '#000000', 0.86);
 	const brandGlow = mixHex(primary, '#FFFFFF', 0.74);
 	const brandSecondary = shiftHueHex(primary, 34, 0.04);
 	const brandTertiary = shiftHueHex(primary, -30, 0.02);
 	const brandDeepBg = mixHex(primary, '#0E0E13', 0.22);
-	const softTint = mixHex(primary, '#FFFFFF', 0.09);
-	const deepAccentText = mixHex(primary, '#09090B', 0.76);
+	const softTint = isDark ? mixHex(primary, '#18181F', 0.18) : mixHex(primary, '#FFFFFF', 0.09);
+	const deepAccentText = isDark ? mixHex(primary, '#FFFFFF', 0.58) : mixHex(primary, '#09090B', 0.76);
 
 	root.style.setProperty('--primary', primary);
 	root.style.setProperty('--primary-foreground', primaryFg);
@@ -328,60 +348,125 @@ export function applyThemeToDocument(cfg: BrandingConfig): void {
 	root.style.setProperty('--accent', softTint);
 	root.style.setProperty('--accent-foreground', deepAccentText);
 
-	// Surface Theme
-	let surfaceBg = '#FAF9F6';
-	let secondaryBg = '#F4F1EA';
-	let mutedBg = '#F4F1EA';
-	let borderCol = '#E8E4DC';
+	if (isDark) {
+		let surfaceBg = '#101013';
+		let cardBg = '#17171C';
+		let secondaryBg = '#1F1F26';
+		let mutedBg = '#1E1E25';
+		let borderCol = '#2A2A33';
 
-	if (cfg.surface_theme === 'clean') {
-		surfaceBg = '#F8FAFC';
-		secondaryBg = '#F1F5F9';
-		mutedBg = '#F1F5F9';
-		borderCol = '#E2E8F0';
-	} else if (cfg.surface_theme === 'tinted') {
-		surfaceBg = mixHex(primary, '#FFFFFF', 0.035);
-		secondaryBg = mixHex(primary, '#F8FAFC', 0.075);
-		mutedBg = mixHex(primary, '#F8FAFC', 0.075);
-		borderCol = mixHex(primary, '#E4E4E7', 0.14);
-	} else if (cfg.surface_theme === 'slate') {
-		surfaceBg = '#F4F4F5';
-		secondaryBg = '#E7E7EB';
-		mutedBg = '#ECECEF';
-		borderCol = '#DCDCE2';
-	}
+		if (cfg.surface_theme === 'clean') {
+			surfaceBg = '#0C1017';
+			cardBg = '#131923';
+			secondaryBg = '#1B2330';
+			mutedBg = '#19212E';
+			borderCol = '#253041';
+		} else if (cfg.surface_theme === 'tinted') {
+			surfaceBg = mixHex(primary, '#0E0E13', 0.05);
+			cardBg = mixHex(primary, '#16161D', 0.075);
+			secondaryBg = mixHex(primary, '#1F1F28', 0.11);
+			mutedBg = mixHex(primary, '#1E1E27', 0.1);
+			borderCol = mixHex(primary, '#2B2B36', 0.16);
+		} else if (cfg.surface_theme === 'slate') {
+			surfaceBg = '#121316';
+			cardBg = '#191A1F';
+			secondaryBg = '#22242B';
+			mutedBg = '#202229';
+			borderCol = '#2D3039';
+		}
 
-	root.style.setProperty('--background', surfaceBg);
-	root.style.setProperty('--card', '#FFFFFF');
-	root.style.setProperty('--popover', '#FFFFFF');
-	root.style.setProperty('--secondary', secondaryBg);
-	root.style.setProperty('--muted', mutedBg);
-	root.style.setProperty('--border', borderCol);
-	root.style.setProperty('--input', borderCol);
+		root.style.setProperty('--background', surfaceBg);
+		root.style.setProperty('--foreground', '#F4F4F5');
+		root.style.setProperty('--card', cardBg);
+		root.style.setProperty('--card-foreground', '#F4F4F5');
+		root.style.setProperty('--popover', cardBg);
+		root.style.setProperty('--popover-foreground', '#F4F4F5');
+		root.style.setProperty('--secondary', secondaryBg);
+		root.style.setProperty('--secondary-foreground', '#F4F4F5');
+		root.style.setProperty('--muted', mutedBg);
+		root.style.setProperty('--muted-foreground', '#A1A1AA');
+		root.style.setProperty('--destructive', '#EF4444');
+		root.style.setProperty('--border', borderCol);
+		root.style.setProperty('--input', borderCol);
 
-	// Sidebar Style
-	root.style.setProperty('--sidebar-primary', primary);
-	root.style.setProperty('--sidebar-primary-foreground', primaryFg);
-	root.style.setProperty('--sidebar-ring', primary);
+		// Dark Mode Sidebar
+		const darkSidebarBg =
+			cfg.sidebar_style === 'white'
+				? cardBg
+				: cfg.sidebar_style === 'dark'
+					? '#0B0B0E'
+					: mixHex(surfaceBg, '#0A0A0D', 0.55);
 
-	if (cfg.sidebar_style === 'dark') {
-		root.style.setProperty('--sidebar', '#141418');
+		root.style.setProperty('--sidebar-primary', primary);
+		root.style.setProperty('--sidebar-primary-foreground', primaryFg);
+		root.style.setProperty('--sidebar-ring', primary);
+		root.style.setProperty('--sidebar', darkSidebarBg);
 		root.style.setProperty('--sidebar-foreground', '#F4F4F5');
-		root.style.setProperty('--sidebar-border', '#26262E');
-		root.style.setProperty('--sidebar-accent', '#202028');
+		root.style.setProperty('--sidebar-border', borderCol);
+		root.style.setProperty('--sidebar-accent', softTint);
 		root.style.setProperty('--sidebar-accent-foreground', '#FFFFFF');
-	} else if (cfg.sidebar_style === 'white') {
-		root.style.setProperty('--sidebar', '#FFFFFF');
-		root.style.setProperty('--sidebar-foreground', '#18181B');
-		root.style.setProperty('--sidebar-border', borderCol);
-		root.style.setProperty('--sidebar-accent', softTint);
-		root.style.setProperty('--sidebar-accent-foreground', deepAccentText);
 	} else {
-		root.style.setProperty('--sidebar', surfaceBg);
-		root.style.setProperty('--sidebar-foreground', '#18181B');
-		root.style.setProperty('--sidebar-border', borderCol);
-		root.style.setProperty('--sidebar-accent', softTint);
-		root.style.setProperty('--sidebar-accent-foreground', deepAccentText);
+		// Light Surface Theme
+		let surfaceBg = '#FAF9F6';
+		let secondaryBg = '#F4F1EA';
+		let mutedBg = '#F4F1EA';
+		let borderCol = '#E8E4DC';
+
+		if (cfg.surface_theme === 'clean') {
+			surfaceBg = '#F8FAFC';
+			secondaryBg = '#F1F5F9';
+			mutedBg = '#F1F5F9';
+			borderCol = '#E2E8F0';
+		} else if (cfg.surface_theme === 'tinted') {
+			surfaceBg = mixHex(primary, '#FFFFFF', 0.035);
+			secondaryBg = mixHex(primary, '#F8FAFC', 0.075);
+			mutedBg = mixHex(primary, '#F8FAFC', 0.075);
+			borderCol = mixHex(primary, '#E4E4E7', 0.14);
+		} else if (cfg.surface_theme === 'slate') {
+			surfaceBg = '#F4F4F5';
+			secondaryBg = '#E7E7EB';
+			mutedBg = '#ECECEF';
+			borderCol = '#DCDCE2';
+		}
+
+		root.style.setProperty('--background', surfaceBg);
+		root.style.setProperty('--foreground', '#18181B');
+		root.style.setProperty('--card', '#FFFFFF');
+		root.style.setProperty('--card-foreground', '#18181B');
+		root.style.setProperty('--popover', '#FFFFFF');
+		root.style.setProperty('--popover-foreground', '#18181B');
+		root.style.setProperty('--secondary', secondaryBg);
+		root.style.setProperty('--secondary-foreground', '#18181B');
+		root.style.setProperty('--muted', mutedBg);
+		root.style.setProperty('--muted-foreground', '#71717A');
+		root.style.setProperty('--destructive', '#DC2626');
+		root.style.setProperty('--border', borderCol);
+		root.style.setProperty('--input', borderCol);
+
+		// Light Mode Sidebar Style
+		root.style.setProperty('--sidebar-primary', primary);
+		root.style.setProperty('--sidebar-primary-foreground', primaryFg);
+		root.style.setProperty('--sidebar-ring', primary);
+
+		if (cfg.sidebar_style === 'dark') {
+			root.style.setProperty('--sidebar', '#141418');
+			root.style.setProperty('--sidebar-foreground', '#F4F4F5');
+			root.style.setProperty('--sidebar-border', '#26262E');
+			root.style.setProperty('--sidebar-accent', '#202028');
+			root.style.setProperty('--sidebar-accent-foreground', '#FFFFFF');
+		} else if (cfg.sidebar_style === 'white') {
+			root.style.setProperty('--sidebar', '#FFFFFF');
+			root.style.setProperty('--sidebar-foreground', '#18181B');
+			root.style.setProperty('--sidebar-border', borderCol);
+			root.style.setProperty('--sidebar-accent', softTint);
+			root.style.setProperty('--sidebar-accent-foreground', deepAccentText);
+		} else {
+			root.style.setProperty('--sidebar', surfaceBg);
+			root.style.setProperty('--sidebar-foreground', '#18181B');
+			root.style.setProperty('--sidebar-border', borderCol);
+			root.style.setProperty('--sidebar-accent', softTint);
+			root.style.setProperty('--sidebar-accent-foreground', deepAccentText);
+		}
 	}
 
 	// Corner Radius Preset
@@ -458,7 +543,10 @@ class BrandingState {
 			} catch {
 				// Ignore corrupted localStorage cache
 			}
-			applyThemeToDocument(this.config);
+			theme.registerApplyHook(() => {
+				applyThemeToDocument(this.config, theme.mode);
+			});
+			applyThemeToDocument(this.config, theme.mode);
 		}
 	}
 

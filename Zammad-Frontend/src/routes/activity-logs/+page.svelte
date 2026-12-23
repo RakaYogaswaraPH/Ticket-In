@@ -74,16 +74,16 @@
 		if (t.includes('session')) {
 			return {
 				icon: LogIn,
-				boxClass: 'border-emerald-200/80 bg-emerald-50 text-emerald-600',
-				badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+				boxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+				badgeClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 				typeLabel: 'Sesi Masuk'
 			};
 		}
 		if (obj.includes('article') || t.includes('note')) {
 			return {
 				icon: MessageSquareText,
-				boxClass: 'border-blue-200/80 bg-blue-50 text-blue-600',
-				badgeClass: 'border-blue-200 bg-blue-50 text-blue-700',
+				boxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400',
+				badgeClass: 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300',
 				typeLabel: 'Balasan Tiket'
 			};
 		}
@@ -98,15 +98,15 @@
 		if (obj.includes('ticket')) {
 			return {
 				icon: TicketCheck,
-				boxClass: 'border-zinc-200 bg-[#FAF9F6] text-zinc-700',
-				badgeClass: 'border-zinc-200 bg-[#FAF9F6] text-zinc-700',
+				boxClass: 'border-border bg-muted/60 text-foreground/80',
+				badgeClass: 'border-border bg-muted/60 text-foreground/80',
 				typeLabel: t === 'update' ? 'Tiket Diperbarui' : item.type || 'Tiket'
 			};
 		}
 		return {
 			icon: UserCog,
-			boxClass: 'border-amber-200/80 bg-amber-50 text-amber-700',
-			badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
+			boxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+			badgeClass: 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300',
 			typeLabel: t === 'create' ? 'Data Dibuat' : t === 'update' ? 'Data Diperbarui' : item.type || 'Sistem'
 		};
 	}
@@ -208,15 +208,15 @@
 	<div
 		transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 		role="status"
-		class="fixed right-6 bottom-14 z-40 flex items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg shadow-emerald-950/5 backdrop-blur-md"
+		class="fixed right-6 bottom-14 z-40 flex items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg shadow-emerald-950/5 backdrop-blur-md dark:bg-emerald-950/90 dark:text-emerald-200"
 	>
-		<CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
+		<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
 		<span>{successMessage}</span>
 		<button
 			type="button"
 			onclick={() => (successMessage = null)}
 			aria-label="Tutup"
-			class="ml-1 rounded p-0.5 text-emerald-700/70 hover:bg-emerald-500/15 hover:text-emerald-900"
+			class="ml-1 rounded p-0.5 text-emerald-700/70 hover:bg-emerald-500/15 hover:text-emerald-900 dark:text-emerald-300/70"
 		>
 			<X class="size-3.5" />
 		</button>
@@ -238,28 +238,34 @@
 {:else}
 	<div class="space-y-5">
 		<!-- Header -->
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<div>
+		<div class="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+			<div class="min-w-0 flex-1">
 				<h2 class="text-2xl font-bold tracking-tight">Log Aktivitas</h2>
 				<p class="text-sm text-muted-foreground">
 					Riwayat lengkap kejadian tiket, balasan, sesi masuk pengguna, dan perubahan sistem.
 				</p>
 			</div>
 
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="flex shrink-0 flex-wrap items-center gap-2">
 				<select
 					bind:value={limit}
 					onchange={loadLogs}
 					disabled={loading}
 					aria-label="Jumlah log"
-					class="flex h-9 rounded-lg border border-input bg-white px-3 py-1 text-xs font-medium"
+					class="flex h-9 shrink-0 rounded-lg border border-input bg-card px-3 py-1 text-xs font-medium whitespace-nowrap text-foreground"
 				>
 					<option value={50}>50 Log Terakhir</option>
 					<option value={100}>100 Log Terakhir</option>
 					<option value={200}>200 Log Terakhir</option>
 				</select>
 
-				<Button variant="outline" size="sm" onclick={loadLogs} disabled={loading} class="bg-white">
+				<Button
+					variant="outline"
+					size="sm"
+					onclick={loadLogs}
+					disabled={loading}
+					class="shrink-0 bg-card whitespace-nowrap"
+				>
 					<RefreshCw class="mr-1.5 size-3.5 {loading ? 'animate-spin' : ''}" />
 					Muat Ulang
 				</Button>
@@ -269,7 +275,7 @@
 					size="sm"
 					disabled={activities.length === 0 || clearing}
 					onclick={() => (showClearConfirm = true)}
-					class="bg-white text-muted-foreground hover:border-destructive/40 hover:text-destructive"
+					class="shrink-0 bg-card whitespace-nowrap text-muted-foreground hover:border-destructive/40 hover:text-destructive"
 				>
 					<Trash2 class="mr-1.5 size-3.5" />
 					Bersihkan Log
@@ -288,7 +294,7 @@
 		{/if}
 
 		<!-- Filter & Search Bar -->
-		<div class="flex flex-col gap-3 rounded-2xl border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+		<div class="flex flex-col gap-3 rounded-2xl border bg-card p-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
 			<div class="flex flex-wrap gap-1.5">
 				{#each categoryTabs as tab (tab.id)}
 					{@const TabIcon = tab.icon}
@@ -298,10 +304,10 @@
 							category = tab.id;
 							currentPage = 1;
 						}}
-						class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors {category ===
+						class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors {category ===
 						tab.id
 							? 'border-primary bg-primary text-primary-foreground'
-							: 'bg-[#FAF9F6] text-muted-foreground hover:bg-muted hover:text-foreground'}"
+							: 'bg-background text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					>
 						<TabIcon class="size-3.5" />
 						<span>{tab.label}</span>
@@ -309,7 +315,7 @@
 				{/each}
 			</div>
 
-			<div class="relative w-full sm:w-64">
+			<div class="relative w-full shrink-0 @3xl:w-64">
 				<Search
 					class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
 				/>
@@ -317,13 +323,13 @@
 					bind:value={search}
 					oninput={() => (currentPage = 1)}
 					placeholder="Cari pengguna, tiket, grup..."
-					class="h-9 bg-[#FAF9F6]/60 pl-9 text-xs"
+					class="h-9 bg-background/60 pl-9 text-xs"
 				/>
 			</div>
 		</div>
 
 		<!-- Activity Log List -->
-		<section class="rounded-2xl border bg-white p-5">
+		<section class="rounded-2xl border bg-card p-5">
 			{#if loading}
 				<div class="space-y-3">
 					{#each [1, 2, 3, 4, 5, 6] as row (row)}

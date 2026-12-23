@@ -164,12 +164,19 @@ class SlaReportsController < ApplicationController
       eff_close = t.last_close_at || t.close_at || t.updated_at
       mins = t.close_in_min || [((eff_close - t.created_at) / 60).round, 0].max
 
+      handler = (t.owner if t.owner_id.present? && t.owner_id != 1) || (t.respond_to?(:resolved_handler_user) ? t.resolved_handler_user : nil)
+      owner_display = if handler
+                        handler.login.presence || handler.fullname.presence || handler.firstname.presence || '-'
+                      else
+                        '-'
+                      end
+
       {
         id: t.id,
         number: t.number,
         title: t.title,
         customer_name: t.customer ? (t.customer.fullname.presence || t.customer.firstname.presence || 'Customer') : '-',
-        owner_name: t.owner ? (t.owner.fullname.presence || t.owner.firstname.presence || 'Unassigned') : 'Unassigned',
+        owner_name: owner_display,
         group_name: t.group&.name || '-',
         priority_name: t.priority&.name || 'Normal',
         created_at: format_time(t.created_at),
@@ -285,17 +292,23 @@ class SlaReportsController < ApplicationController
   end
 
   def format_duration(minutes)
-    return '0 menit' if minutes.blank? || minutes.to_f <= 0
+    return '0 mnt' if minutes.blank? || minutes.to_f <= 0
 
     mins = minutes.to_f.round
-    return '< 1 menit' if mins.zero?
+    return '< 1 mnt' if mins.zero?
 
     days = mins / 1440
     hours = (mins % 1440) / 60
     rem_mins = mins % 60
 
+    if days > 0
+      parts = ["#{days} hr"]
+      parts << "#{hours} j" if hours > 0
+      parts << "#{rem_mins} m" if rem_mins > 0 && days < 10
+      return parts.join(' ')
+    end
+
     parts = []
-    parts << "#{days} hari" if days > 0
     parts << "#{hours} jam" if hours > 0
     parts << "#{rem_mins} mnt" if rem_mins > 0 || parts.empty?
     parts.join(' ')

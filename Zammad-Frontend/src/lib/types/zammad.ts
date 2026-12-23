@@ -198,6 +198,9 @@ export interface ZammadTicket {
 	customer?: string;
 	owner_id: number;
 	owner?: string;
+	updated_by?: string;
+	handled_by?: string;
+	handled_by_name?: string;
 	created_at: string;
 	updated_at: string;
 	close_at?: string | null;

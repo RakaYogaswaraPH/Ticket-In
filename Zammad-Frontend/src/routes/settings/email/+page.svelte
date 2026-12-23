@@ -242,23 +242,23 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Email Channels</h2>
 			<p class="text-sm text-muted-foreground">
 				Kelola akun email tiket (IMAP/SMTP) dan pengiriman notifikasi sistem.
 			</p>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			<Button variant="outline" size="sm" onclick={loadData} disabled={loading}>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadData} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
-			<Button variant="outline" size="sm" onclick={() => (showOutboundModal = true)}>
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={() => (showOutboundModal = true)}>
 				<Send class="mr-2 size-3.5" />
 				Email Notification (SMTP)
 			</Button>
-			<Button size="sm" onclick={() => (showAccountModal = true)}>
+			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={() => (showAccountModal = true)}>
 				<Plus class="mr-2 size-4" />
 				Add Email Account
 			</Button>
@@ -273,7 +273,7 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
@@ -336,10 +336,10 @@
 			{:else}
 				<div class="animate-brisk-fade-up divide-y">
 					{#each accounts as acc (acc.id)}
-						<div class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-							<div class="space-y-1">
-								<div class="flex items-center gap-2">
-									<span class="font-semibold">
+						<div class="flex flex-col gap-3 py-3 @xl:flex-row @xl:items-center @xl:justify-between">
+							<div class="min-w-0 flex-1 space-y-1">
+								<div class="flex flex-wrap items-center gap-2">
+									<span class="truncate font-semibold">
 										{acc.options?.inbound?.options?.user ??
 											acc.options?.outbound?.options?.user ??
 											`Account #${acc.id}`}
@@ -348,7 +348,7 @@
 										{acc.active ? 'Aktif' : 'Nonaktif'}
 									</Badge>
 								</div>
-								<p class="text-xs text-muted-foreground">
+								<p class="text-xs break-all text-muted-foreground">
 									Inbound: {acc.options?.inbound?.adapter ?? '-'} ({acc.options?.inbound?.options?.host ?? '-'})
 									• Outbound: {acc.options?.outbound?.adapter ?? '-'} ({acc.options?.outbound?.options?.host ?? '-'})
 								</p>
@@ -356,12 +356,12 @@
 									Group: <strong>{groups.find((g) => g.id === acc.group_id)?.name ?? '-'}</strong>
 								</p>
 								{#if acc.last_log_in || acc.last_log_out}
-									<p class="text-xs text-destructive">
+									<p class="text-xs break-words text-destructive">
 										{acc.last_log_in || acc.last_log_out}
 									</p>
 								{/if}
 							</div>
-							<div class="flex items-center gap-2">
+							<div class="flex shrink-0 items-center gap-2">
 								<Button variant="outline" size="sm" onclick={() => toggleAccount(acc)}>
 									{acc.active ? 'Nonaktifkan' : 'Aktifkan'}
 								</Button>

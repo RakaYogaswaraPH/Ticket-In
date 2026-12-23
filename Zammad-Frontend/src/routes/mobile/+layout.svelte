@@ -5,7 +5,9 @@
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { notifications } from '#lib/stores/notifications.svelte.js';
 	import { setDesktopModeForced } from '#lib/utils/mobile.js';
+	import { theme } from '#lib/stores/theme.svelte.js';
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
+	import ThemeToggle from '#lib/components/layout/ThemeToggle.svelte';
 	import { Ticket, PlusCircle, User, LogOut, Monitor } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
@@ -40,10 +42,11 @@
 		class="sticky top-0 z-30 flex h-13 items-center justify-between border-b bg-card/95 px-3.5 backdrop-blur-md"
 	>
 		<a href="/mobile" class="flex items-center gap-2">
-			<BriskLogo size="sm" />
+			<BriskLogo size="sm" inverted={theme.isDark} />
 		</a>
 
-		<div class="flex items-center gap-2">
+		<div class="flex items-center gap-1.5">
+			<ThemeToggle compact />
 			<span class="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-foreground">
 				{auth.isAdmin ? 'Admin' : auth.isAgent ? 'Agent' : 'Customer'}
 			</span>

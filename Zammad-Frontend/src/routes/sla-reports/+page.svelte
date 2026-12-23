@@ -176,8 +176,8 @@
 	</Card.Root>
 {:else}
 	<div class="space-y-6">
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<div>
+		<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+			<div class="min-w-0 flex-1">
 				<h2 class="text-2xl font-bold tracking-tight">Laporan Pelayanan</h2>
 				<p class="text-sm text-muted-foreground">
 					Analisis waktu tanggap, durasi penyelesaian tiket, dan tren harian (WIB).
@@ -186,6 +186,7 @@
 			<Button
 				variant="outline"
 				size="sm"
+				class="shrink-0 self-start @xl:self-center"
 				onclick={exportCsv}
 				disabled={!ticketsRes || ticketsRes.tickets.length === 0}
 			>
@@ -202,7 +203,7 @@
 						e.preventDefault();
 						void loadReports(true);
 					}}
-					class="grid gap-4 sm:grid-cols-2 lg:grid-cols-6"
+					class="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-6"
 				>
 					<div class="space-y-1.5">
 						<Label for="from">Dari Tanggal</Label>
@@ -266,60 +267,74 @@
 		{/if}
 
 		<!-- Summary KPIs -->
-		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+		<div class="grid gap-4 @md:grid-cols-2 @4xl:grid-cols-4">
 			{#if loading && !summary}
 				{#each [1, 2, 3, 4] as kpi (kpi)}
-					<Card.Root>
+					<Card.Root class="flex h-full flex-col justify-between">
 						<Card.Header class="space-y-2 pb-2">
 							<Skeleton class="h-4 w-28" />
 							<Skeleton class="h-7 w-20" />
 						</Card.Header>
-						<Card.Content><Skeleton class="h-3 w-36" /></Card.Content>
+						<Card.Content class="pt-0"><Skeleton class="h-3 w-36" /></Card.Content>
 					</Card.Root>
 				{/each}
 			{:else}
-			<Card.Root>
+			<Card.Root class="flex h-full flex-col justify-between">
 				<Card.Header class="pb-2">
 					<Card.Description>Total Tiket Selesai</Card.Description>
-					<Card.Title class="text-2xl">
+					<Card.Title class="text-2xl font-bold tracking-tight tabular-nums">
 						{summary ? summary.total_closed.toLocaleString('id-ID') : '—'}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="text-xs text-muted-foreground">
+				<Card.Content class="pt-0 text-xs text-muted-foreground">
 					{summary ? `${summary.under_1_hour_count} tiket selesai < 1 jam` : 'Memuat...'}
 				</Card.Content>
 			</Card.Root>
 
-			<Card.Root>
+			<Card.Root class="flex h-full flex-col justify-between">
 				<Card.Header class="pb-2">
 					<Card.Description>Rata-Rata Durasi</Card.Description>
-					<Card.Title class="text-2xl">
+					<Card.Title
+						class="truncate text-2xl font-bold tracking-tight tabular-nums"
+						title={summary ? summary.average_duration_human : ''}
+					>
 						{summary ? summary.average_duration_human : '—'}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="text-xs text-muted-foreground">
+				<Card.Content class="pt-0 text-xs text-muted-foreground">
 					{summary ? `${summary.average_duration_min} menit rata-rata` : 'Memuat...'}
 				</Card.Content>
 			</Card.Root>
 
-			<Card.Root>
+			<Card.Root class="flex h-full flex-col justify-between">
 				<Card.Header class="pb-2">
 					<Card.Description>Tercepat / Terlama</Card.Description>
-					<Card.Title class="text-lg">
-						{summary ? `${summary.min_duration_human} / ${summary.max_duration_human}` : '—'}
+					<Card.Title
+						class="flex items-baseline gap-1.5 overflow-hidden text-xl font-bold tracking-tight whitespace-nowrap tabular-nums"
+						title={summary ? `${summary.min_duration_human} / ${summary.max_duration_human}` : ''}
+					>
+						{#if summary}
+							<span class="truncate">{summary.min_duration_human}</span>
+							<span class="shrink-0 font-normal text-muted-foreground/60">/</span>
+							<span class="truncate">{summary.max_duration_human}</span>
+						{:else}
+							<span>—</span>
+						{/if}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="text-xs text-muted-foreground">Rentang durasi penyelesaian</Card.Content>
+				<Card.Content class="pt-0 text-xs text-muted-foreground">
+					Rentang durasi penyelesaian
+				</Card.Content>
 			</Card.Root>
 
-			<Card.Root>
+			<Card.Root class="flex h-full flex-col justify-between">
 				<Card.Header class="pb-2">
 					<Card.Description>Tingkat Pelayanan (&le; 24 Jam)</Card.Description>
-					<Card.Title class="text-2xl text-emerald-600">
+					<Card.Title class="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums">
 						{summary ? `${summary.sla_compliance_rate}%` : '—'}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="text-xs text-muted-foreground">
+				<Card.Content class="pt-0 text-xs text-muted-foreground">
 					{summary ? `${summary.under_24_hours_count} dari ${summary.total_closed} tiket` : ''}
 				</Card.Content>
 			</Card.Root>
@@ -328,7 +343,7 @@
 
 		<!-- Charts / Breakdown -->
 		{#if chartData}
-			<div class="grid gap-4 lg:grid-cols-2">
+			<div class="grid gap-4 @4xl:grid-cols-2">
 				<Card.Root>
 					<Card.Header>
 						<Card.Title class="text-base">Distribusi Durasi Pengerjaan</Card.Title>
@@ -392,8 +407,8 @@
 			</Card.Header>
 			<Card.Content>
 				<div class="overflow-x-auto">
-					<table class="w-full text-left text-sm">
-						<thead class="border-b text-xs text-muted-foreground uppercase">
+					<table class="w-full min-w-[680px] text-left text-sm">
+						<thead class="border-b text-xs whitespace-nowrap text-muted-foreground uppercase">
 							<tr>
 								<th class="w-12 py-2 pr-3">No.</th>
 								<th class="py-2 pr-4">Tiket</th>
@@ -428,14 +443,14 @@
 											<div class="font-medium">#{row.number}</div>
 											<div class="max-w-xs truncate text-xs text-muted-foreground">{row.title}</div>
 										</td>
-										<td class="py-2.5 pr-4">{row.customer_name}</td>
-										<td class="py-2.5 pr-4">{row.owner_name}</td>
-										<td class="py-2.5 pr-4">{row.group_name}</td>
-										<td class="py-2.5 pr-4">
+										<td class="py-2.5 pr-4 whitespace-nowrap">{row.customer_name}</td>
+										<td class="py-2.5 pr-4 whitespace-nowrap">{row.owner_name}</td>
+										<td class="py-2.5 pr-4 whitespace-nowrap">{row.group_name}</td>
+										<td class="py-2.5 pr-4 whitespace-nowrap">
 											<Badge variant="secondary">{row.priority_name}</Badge>
 										</td>
-										<td class="py-2.5 pr-4 text-xs text-muted-foreground">{row.close_at}</td>
-										<td class="py-2.5 text-right font-medium">{row.duration_human}</td>
+										<td class="py-2.5 pr-4 text-xs whitespace-nowrap text-muted-foreground">{row.close_at}</td>
+										<td class="py-2.5 text-right font-medium whitespace-nowrap">{row.duration_human}</td>
 									</tr>
 								{/each}
 							{/if}

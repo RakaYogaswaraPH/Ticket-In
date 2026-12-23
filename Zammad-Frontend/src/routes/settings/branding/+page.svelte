@@ -23,6 +23,7 @@
 		type SidebarStyle,
 		type SurfaceTheme
 	} from '#lib/stores/branding.svelte.js';
+	import { theme } from '#lib/stores/theme.svelte.js';
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
 	import BriskPreloader from '#lib/components/brand/BriskPreloader.svelte';
 	import LoginBackdrop from '#lib/components/brand/LoginBackdrop.svelte';
@@ -411,15 +412,15 @@
 	     Follows scroll smoothly (sticky top-16 z-20) and toggles open/closed!
 	     ========================================================================= -->
 	<div
-		class="isolate sticky top-16 z-20 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-zinc-900 shadow-md"
+		class="isolate sticky top-16 z-20 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-md"
 	>
 		<!-- Always-Visible Top Toolbar -->
 		<div
-			class="flex flex-col gap-3 bg-white px-4 py-3 md:flex-row md:items-center md:justify-between"
+			class="flex flex-col gap-3 bg-card px-4 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between"
 		>
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-center gap-2">
-					<h2 class="truncate text-base font-bold tracking-tight text-zinc-900">
+					<h2 class="truncate text-base font-bold tracking-tight text-foreground">
 						Branding & Kustomisasi Visual
 					</h2>
 					{#if isDirty}
@@ -428,17 +429,17 @@
 						</Badge>
 					{/if}
 				</div>
-				<p class="mt-0.5 truncate text-xs text-zinc-500">
+				<p class="mt-0.5 truncate text-xs text-muted-foreground">
 					Ubah tampilan portal dan pantau langsung hasilnya saat menggulir halaman.
 				</p>
 			</div>
 
-			<div class="flex shrink-0 flex-wrap items-center justify-end gap-2 md:flex-nowrap">
+			<div class="flex shrink-0 flex-wrap items-center gap-2 @2xl:flex-nowrap @2xl:justify-end">
 				<Button
 					variant="outline"
 					size="sm"
 					onclick={() => (previewOpen = !previewOpen)}
-					class="shrink-0 border-zinc-200 bg-zinc-50 whitespace-nowrap text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
+					class="shrink-0 whitespace-nowrap"
 				>
 					{#if previewOpen}
 						<EyeOff class="mr-1.5 size-3.5 text-primary" />
@@ -515,16 +516,16 @@
 
 		<!-- Collapsible Live Preview Drawer (inside sticky dock!) -->
 		{#if previewOpen}
-			<div transition:slide={{ duration: 220, easing: cubicOut }} class="border-t border-zinc-200/80">
+			<div transition:slide={{ duration: 220, easing: cubicOut }} class="border-t border-border">
 				<div
-					class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-4 py-2"
+					class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2"
 				>
-					<div class="flex items-center gap-1.5 text-xs font-semibold text-zinc-700">
+					<div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
 						<Eye class="size-3.5 text-primary" />
 						<span>Pratinjau Langsung</span>
 					</div>
 					<div
-						class="inline-flex flex-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs"
+						class="inline-flex flex-wrap rounded-lg border border-border bg-muted/60 p-0.5 text-xs"
 					>
 						<button
 							type="button"
@@ -532,7 +533,7 @@
 							class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors {previewTab ===
 							'workspace'
 								? 'bg-primary text-primary-foreground shadow-2xs'
-								: 'text-zinc-600 hover:text-zinc-900'}"
+								: 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Monitor class="size-3.5" />
 							Workspace
@@ -543,7 +544,7 @@
 							class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors {previewTab ===
 							'login'
 								? 'bg-primary text-primary-foreground shadow-2xs'
-								: 'text-zinc-600 hover:text-zinc-900'}"
+								: 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Lock class="size-3.5" />
 							Halaman Login
@@ -554,7 +555,7 @@
 							class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors {previewTab ===
 							'preloader'
 								? 'bg-primary text-primary-foreground shadow-2xs'
-								: 'text-zinc-600 hover:text-zinc-900'}"
+								: 'text-muted-foreground hover:text-foreground'}"
 						>
 							<LoaderCircle class="size-3.5" />
 							Preloader
@@ -563,16 +564,16 @@
 				</div>
 
 				{#if previewTab === 'workspace'}
-					<div class="flex min-h-[190px] flex-col sm:flex-row" style="background: var(--background);">
+					<div class="flex min-h-[190px] flex-col @lg:flex-row" style="background: var(--background);">
 						<!-- Mini Sidebar -->
 						<div
-							class="flex w-full shrink-0 flex-col justify-between border-b p-3 sm:w-46 sm:border-r sm:border-b-0"
+							class="flex w-full shrink-0 flex-col justify-between border-b p-3 @lg:w-46 @lg:border-r @lg:border-b-0"
 							style="background: var(--sidebar); color: var(--sidebar-foreground); border-color: var(--sidebar-border);"
 						>
 							<div class="space-y-2.5">
 								<BriskLogo
 									size="sm"
-									inverted={draft.sidebar_style === 'dark'}
+									inverted={draft.sidebar_style === 'dark' || theme.isDark}
 									configOverride={draft}
 								/>
 								<div class="space-y-1 pt-0.5 text-xs">
@@ -603,8 +604,8 @@
 						</div>
 
 						<!-- Mini Main Workspace -->
-						<div class="flex flex-1 flex-col justify-between p-3.5 text-foreground">
-							<div class="flex items-center justify-between border-b pb-2">
+						<div class="flex min-w-0 flex-1 flex-col justify-between p-3.5 text-foreground">
+							<div class="flex items-center justify-between gap-2 border-b pb-2">
 								<span class="truncate text-xs font-semibold text-foreground">
 									{draft.header_title.trim() ||
 										(draft.app_subtitle
@@ -612,13 +613,13 @@
 											: draft.app_name)}
 								</span>
 								<span
-									class="rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-semibold text-accent-foreground"
+									class="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-semibold text-accent-foreground"
 								>
 									Aksen Aktif
 								</span>
 							</div>
 
-							<div class="my-2.5 grid gap-2.5 sm:grid-cols-2">
+							<div class="my-2.5 grid gap-2.5 @lg:grid-cols-2">
 								<div class="rounded-xl border bg-card p-2.5 shadow-2xs">
 									<div class="text-[11px] text-muted-foreground">Tiket Aktif</div>
 									<div class="mt-0.5 text-lg font-bold text-primary">24</div>
@@ -691,7 +692,7 @@
 								<div
 									class="flex h-7 items-center justify-center rounded-lg bg-primary text-[11px] font-semibold text-primary-foreground"
 								>
-									{draft.login_heading || 'Masuk'} →
+									Masuk →
 								</div>
 							</div>
 						</div>
@@ -716,9 +717,9 @@
 	{#if successMessage}
 		<div
 			transition:fade={{ duration: 150 }}
-			class="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700"
+			class="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
 		>
-			<CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
+			<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
 			<span>{successMessage}</span>
 		</div>
 	{/if}
@@ -736,7 +737,7 @@
 				Nama utama aplikasi, tagline pendamping, judul pada bar atas, serta nama instansi/perusahaan.
 			</Card.Description>
 		</Card.Header>
-		<Card.Content class="grid gap-4 sm:grid-cols-2">
+		<Card.Content class="grid gap-4 @lg:grid-cols-2">
 			<div class="space-y-1.5">
 				<Label for="b-app-name">Nama Aplikasi / Brand</Label>
 				<Input
@@ -765,7 +766,7 @@
 				</p>
 			</div>
 
-			<div class="space-y-1.5 sm:col-span-2">
+			<div class="space-y-1.5 @lg:col-span-2">
 				<Label for="b-header">Judul Header Portal (Top Bar Desktop)</Label>
 				<Input
 					id="b-header"
@@ -818,7 +819,7 @@
 		</Card.Header>
 		<Card.Content class="space-y-6">
 			<!-- Mode Selector -->
-			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+			<div class="grid grid-cols-1 gap-2 @lg:grid-cols-2">
 				<button
 					type="button"
 					onclick={() => {
@@ -856,7 +857,7 @@
 			</div>
 
 			{#if draft.logo_mode === 'image' && draft.logo_data_url}
-				<div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/30 p-3.5 sm:flex-row sm:items-center">
+				<div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/30 p-3.5 @lg:flex-row @lg:items-center">
 					<div class="flex min-w-0 items-center gap-3.5">
 						<div class="flex size-14 shrink-0 items-center justify-center rounded-xl border bg-card p-2">
 							<img src={draft.logo_data_url} alt="Logo Kustom" class="size-full object-contain" />
@@ -882,7 +883,7 @@
 				<!-- 10 Curated Vector Icon Presets -->
 				<div class="space-y-2">
 					<Label class="text-xs text-muted-foreground">Pilih Lambang Ikon Aplikasi</Label>
-					<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+					<div class="grid grid-cols-2 gap-2.5 @md:grid-cols-3 @2xl:grid-cols-5">
 						{#each LOGO_ICON_PRESETS as preset (preset.id)}
 							{@const selected = draft.logo_icon === preset.id && draft.logo_mode === 'icon'}
 							<button
@@ -909,7 +910,7 @@
 			<!-- Logo Frame Shape -->
 			<div class="space-y-2">
 				<Label class="text-xs text-muted-foreground">Bentuk Bingkai Logo</Label>
-				<div class="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+				<div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
 					{#each shapeOptions as opt (opt.id)}
 						<button
 							type="button"
@@ -937,7 +938,7 @@
 			</div>
 
 			<!-- Custom Favicon -->
-			<div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/25 p-3.5 sm:flex-row sm:items-center">
+			<div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/25 p-3.5 @lg:flex-row @lg:items-center">
 				<div class="flex min-w-0 flex-1 items-center gap-3">
 					<img
 						src={branding.faviconHref}
@@ -990,7 +991,7 @@
 			</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-5">
-			<div class="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+			<div class="grid grid-cols-1 gap-2.5 @sm:grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-5">
 				{#each ACCENT_PRESETS as preset (preset.id)}
 					{@const active = draft.accent_color.toUpperCase() === preset.hex.toUpperCase()}
 					<button
@@ -1017,7 +1018,7 @@
 			</div>
 
 			<!-- Custom Hex Color Picker -->
-			<div class="flex flex-col gap-3 rounded-xl border bg-muted/25 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+			<div class="flex flex-col gap-3 rounded-xl border bg-muted/25 p-3.5 @lg:flex-row @lg:items-center @lg:justify-between">
 				<div class="min-w-0 flex-1">
 					<div class="text-xs font-semibold text-foreground">Warna Kustom Bebas (HEX)</div>
 					<p class="text-[11px] text-muted-foreground">
@@ -1061,7 +1062,7 @@
 			<!-- Surface Theme -->
 			<div class="space-y-2">
 				<Label class="text-xs text-muted-foreground">Nuansa Permukaan Workspace</Label>
-				<div class="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+				<div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
 					{#each surfaceOptions as surf (surf.id)}
 						<button
 							type="button"
@@ -1088,7 +1089,7 @@
 			<!-- Sidebar Style -->
 			<div class="space-y-2">
 				<Label class="text-xs text-muted-foreground">Gaya Sidebar Desktop</Label>
-				<div class="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+				<div class="grid grid-cols-1 gap-2.5 @xl:grid-cols-3">
 					{#each sidebarOptions as sb (sb.id)}
 						<button
 							type="button"
@@ -1125,7 +1126,7 @@
 			</div>
 
 			<!-- Corner Radius & Font Preset -->
-			<div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+			<div class="grid grid-cols-1 gap-5 @2xl:grid-cols-2">
 				<div class="space-y-2">
 					<Label class="text-xs text-muted-foreground">Kelengkungan Sudut Komponen</Label>
 					<div class="grid grid-cols-3 gap-2">
@@ -1187,7 +1188,7 @@
 			</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-5">
-			<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+			<div class="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
 				<div class="space-y-2">
 					<Label class="text-xs text-muted-foreground">Tema Kanvas Login</Label>
 					<div class="grid grid-cols-2 gap-2">
@@ -1235,7 +1236,7 @@
 				</div>
 			</div>
 
-			<div class="grid gap-4 sm:grid-cols-2">
+			<div class="grid gap-4 @lg:grid-cols-2">
 				<div class="space-y-1.5">
 					<Label for="b-login-heading">Judul Kartu Login</Label>
 					<Input
@@ -1266,8 +1267,8 @@
 	     ========================================================================= -->
 	<Card.Root>
 		<Card.Header class="pb-4">
-			<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-				<div>
+			<div class="flex flex-col justify-between gap-3 @lg:flex-row @lg:items-center">
+				<div class="min-w-0 flex-1">
 					<Card.Title class="flex items-center gap-2 text-base">
 						<LoaderCircle class="size-4 text-primary" />
 						<span>6. Kustomisasi Preloader Pembuka</span>
@@ -1279,7 +1280,7 @@
 				<Button
 					variant="outline"
 					size="sm"
-					class="shrink-0 self-start whitespace-nowrap text-xs sm:self-center"
+					class="shrink-0 self-start whitespace-nowrap text-xs @lg:self-center"
 					onclick={() => {
 						previewOpen = true;
 						previewTab = 'preloader';
@@ -1322,7 +1323,7 @@
 				<!-- 5 Spacious Horizontal Preloader Style Cards (3-col max so nothing cramps) -->
 				<div class="space-y-2">
 					<Label class="text-xs text-muted-foreground">Gaya Animasi Preloader</Label>
-					<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+					<div class="grid grid-cols-1 gap-2.5 @md:grid-cols-2 @2xl:grid-cols-3">
 						{#each preloaderStyleOptions as pst (pst.id)}
 							{@const Icon = pst.icon}
 							{@const active = draft.preloader_style === pst.id}
@@ -1358,7 +1359,7 @@
 				</div>
 
 				<!-- Two Roomy Columns: Theme Swatches + Clean Duration Cards -->
-				<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+				<div class="grid grid-cols-1 gap-5 @2xl:grid-cols-2">
 					<div class="space-y-2">
 						<Label class="text-xs text-muted-foreground">Tema Latar Preloader</Label>
 						<div class="grid grid-cols-3 gap-2.5">
@@ -1457,7 +1458,7 @@
 				</span>
 			</label>
 
-			<div class="grid gap-4 sm:grid-cols-2">
+			<div class="grid gap-4 @lg:grid-cols-2">
 				<div class="space-y-1.5">
 					<Label for="b-locale">Bahasa Sistem Default (Backend)</Label>
 					<select

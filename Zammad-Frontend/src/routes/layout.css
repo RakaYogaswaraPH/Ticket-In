@@ -225,6 +225,41 @@
 	background: color-mix(in oklab, var(--foreground) 32%, transparent);
 }
 
+/* Smooth Circular Reveal View Transition for Light <-> Dark Theme */
+:root.theme-view-transition::view-transition-old(root),
+:root.theme-view-transition::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+:root.theme-view-transition::view-transition-old(root) {
+	z-index: 1;
+}
+
+:root.theme-view-transition::view-transition-new(root) {
+	z-index: 9999;
+}
+
+/* Synchronized Color Interpolation Fallback */
+:root.theme-color-transition,
+:root.theme-color-transition *,
+:root.theme-color-transition *::before,
+:root.theme-color-transition *::after {
+	transition:
+		background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+		border-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+		color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+		fill 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Ensure native select option menus match active color scheme */
+.dark select,
+.dark option {
+	background-color: var(--card);
+	color: var(--foreground);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

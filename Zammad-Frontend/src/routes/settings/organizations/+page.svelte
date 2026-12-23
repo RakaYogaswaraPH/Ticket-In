@@ -123,17 +123,17 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Organizations</h2>
 			<p class="text-sm text-muted-foreground">Daftar organisasi atau instansi pelanggan.</p>
 		</div>
-		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={loadItems} disabled={loading}>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadItems} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
 			</Button>
-			<Button size="sm" onclick={openCreateModal}>
+			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 				<Plus class="mr-2 size-4" />
 				Tambah Organisasi
 			</Button>
@@ -148,7 +148,7 @@
 	{/if}
 
 	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
 			<CheckCircle2 class="size-4 shrink-0" />
 			<span>{successMessage}</span>
 		</div>
@@ -157,7 +157,7 @@
 	<Card.Root>
 		<Card.Content class="pt-6">
 			<div class="overflow-x-auto">
-				<table class="w-full text-left text-sm">
+				<table class="w-full min-w-[580px] text-left text-sm">
 					<thead class="border-b text-xs text-muted-foreground uppercase">
 						<tr>
 							<th class="w-12 py-2 pr-3">No.</th>
@@ -178,17 +178,17 @@
 						{:else}
 							{#each items as org, idx (org.id)}
 								<tr class="animate-brisk-fade-up hover:bg-muted/40">
-									<td class="py-2.5 pr-3 font-mono text-xs text-muted-foreground">{idx + 1}</td>
+									<td class="py-2.5 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{idx + 1}</td>
 									<td class="py-2.5 pr-4 font-medium">{org.name}</td>
 									<td class="py-2.5 pr-4 text-xs text-muted-foreground">{org.domain || '-'}</td>
-									<td class="py-2.5 pr-4 text-xs">{org.shared ? 'Ya' : 'Tidak'}</td>
-									<td class="py-2.5 pr-4">
+									<td class="py-2.5 pr-4 text-xs whitespace-nowrap">{org.shared ? 'Ya' : 'Tidak'}</td>
+									<td class="py-2.5 pr-4 whitespace-nowrap">
 										<Badge variant={org.active ? 'default' : 'outline'}>
 											{org.active ? 'Aktif' : 'Nonaktif'}
 										</Badge>
 									</td>
-									<td class="py-2.5 text-right">
-										<div class="flex justify-end gap-1.5">
+									<td class="py-2.5 text-right whitespace-nowrap">
+										<div class="flex shrink-0 justify-end gap-1.5">
 											<Button variant="outline" size="sm" onclick={() => openEditModal(org)}>
 												<Pencil class="mr-1.5 size-3.5" />
 												Edit

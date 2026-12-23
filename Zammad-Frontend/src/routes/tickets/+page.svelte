@@ -73,6 +73,14 @@
 		return 'default';
 	}
 
+	function resolveTicketAgent(t: ZammadTicket): string {
+		const rawOwner = (t.handled_by || t.owner || '').trim();
+		if (rawOwner && rawOwner !== '-') return rawOwner;
+		const updater = (t.updated_by || '').trim();
+		if (updater && updater !== '-' && updater !== t.customer) return updater;
+		return 'Belum ditugaskan';
+	}
+
 	function formatDate(iso: string): string {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
@@ -95,14 +103,14 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
+	<div class="flex flex-col gap-3 @lg:flex-row @lg:items-center @lg:justify-between">
+		<div class="min-w-0 flex-1">
 			<h2 class="text-2xl font-bold tracking-tight">Daftar Tiket</h2>
 			<p class="text-sm text-muted-foreground">
 				Kelola dan pantau tiket layanan IT Helpdesk.
 			</p>
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" onclick={loadTickets} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
@@ -128,7 +136,7 @@
 
 	<!-- Unified Filter + Searchbar + Ticket Table Card -->
 	<Card.Root>
-		<Card.Header class="flex flex-col gap-4 border-b pb-4 md:flex-row md:items-center md:justify-between">
+		<Card.Header class="flex flex-col gap-3 border-b pb-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
 			<div class="flex flex-wrap gap-1.5">
 				{#each [
 					{ key: 'all', label: 'Semua' },
@@ -153,7 +161,7 @@
 					pageNum = 1;
 					void loadTickets();
 				}}
-				class="flex w-full gap-2 md:w-80"
+				class="flex w-full shrink-0 gap-2 @3xl:w-76"
 			>
 				<Input
 					type="text"
@@ -192,11 +200,11 @@
 				</div>
 			{:else}
 				<div class="animate-brisk-fade-up overflow-x-auto">
-					<table class="w-full text-left text-sm">
-						<thead class="border-b text-xs text-muted-foreground uppercase">
+					<table class="w-full min-w-[680px] text-left text-sm">
+						<thead class="border-b text-xs whitespace-nowrap text-muted-foreground uppercase">
 							<tr>
 								<th class="w-12 py-2 pr-3">No.</th>
-								<th class="py-2 pr-4">Tiket</th>
+								<th class="min-w-[200px] py-2 pr-4">Tiket</th>
 								<th class="py-2 pr-4">Status</th>
 								<th class="py-2 pr-4">Prioritas</th>
 								<th class="py-2 pr-4">Group</th>
@@ -208,23 +216,28 @@
 						<tbody class="divide-y">
 							{#each filteredTickets as t, idx (t.id)}
 								<tr class="hover:bg-muted/40">
-									<td class="py-3 pr-3 font-mono text-xs text-muted-foreground">{idx + 1}</td>
+									<td class="py-3 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{idx + 1}</td>
 									<td class="py-3 pr-4">
 										<a href="/tickets/{t.id}" class="block hover:underline">
 											<span class="font-semibold text-primary">#{t.number}</span>
-											<span class="block max-w-sm truncate text-foreground">{t.title}</span>
+											<span class="block max-w-xs truncate text-foreground">{t.title}</span>
 										</a>
 									</td>
-									<td class="py-3 pr-4">
+									<td class="py-3 pr-4 whitespace-nowrap">
 										<Badge variant={stateBadgeVariant(t.state)} class="capitalize">
 											{t.state ?? 'open'}
 										</Badge>
 									</td>
-									<td class="py-3 pr-4 text-xs">{formatPriorityLabel(t.priority)}</td>
-									<td class="py-3 pr-4 text-xs">{t.group ?? '-'}</td>
-									<td class="py-3 pr-4 text-xs">{t.customer ?? '-'}</td>
-									<td class="py-3 pr-4 text-xs">{t.owner ?? '-'}</td>
-									<td class="py-3 text-right text-xs text-muted-foreground">
+									<td class="py-3 pr-4 text-xs whitespace-nowrap">{formatPriorityLabel(t.priority)}</td>
+									<td class="py-3 pr-4 text-xs whitespace-nowrap">{t.group ?? '-'}</td>
+									<td class="max-w-[140px] truncate py-3 pr-4 text-xs">{t.customer ?? '-'}</td>
+									<td
+										class="max-w-[160px] truncate py-3 pr-4 text-xs font-medium text-foreground"
+										title={resolveTicketAgent(t)}
+									>
+										{resolveTicketAgent(t)}
+									</td>
+									<td class="py-3 text-right text-xs whitespace-nowrap text-muted-foreground">
 										{formatDate(t.updated_at)}
 									</td>
 								</tr>

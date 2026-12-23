@@ -1,0 +1,1492 @@
+<script lang="ts">
+	import { onMount, onDestroy } from 'svelte';
+	import { fade, slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { api, ApiError } from '#lib/api/client.js';
+	import {
+		ACCENT_PRESETS,
+		branding,
+		DEFAULT_BRANDING,
+		getLogoIconSvg,
+		LOGO_ICON_PRESETS,
+		type BrandingApiPayload,
+		type BrandingConfig,
+		type FontPreset,
+		type LoginPattern,
+		type LoginTheme,
+		type LogoIconKey,
+		type LogoShape,
+		type PreloaderDuration,
+		type PreloaderStyle,
+		type PreloaderTheme,
+		type RadiusPreset,
+		type SidebarStyle,
+		type SurfaceTheme
+	} from '#lib/stores/branding.svelte.js';
+	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
+	import BriskPreloader from '#lib/components/brand/BriskPreloader.svelte';
+	import LoginBackdrop from '#lib/components/brand/LoginBackdrop.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import {
+		Palette,
+		Building2,
+		ImagePlus,
+		Sparkles,
+		LayoutTemplate,
+		KeyRound,
+		Globe,
+		Save,
+		RotateCcw,
+		Undo2,
+		Check,
+		CheckCircle2,
+		AlertCircle,
+		Trash2,
+		Eye,
+		EyeOff,
+		ChevronUp,
+		ChevronDown,
+		Monitor,
+		Lock,
+		LoaderCircle,
+		Hexagon,
+		Orbit,
+		Grid3x3,
+		AudioWaveform,
+		CircleDashed
+	} from '@lucide/svelte';
+
+	let draft = $state<BrandingConfig>({ ...branding.saved });
+	let localeDefault = $state('en-us');
+	let timezoneDefault = $state('Asia/Jakarta');
+
+	let loading = $state(true);
+	let saving = $state(false);
+	let resetting = $state(false);
+	let confirmReset = $state(false);
+	let previewOpen = $state(true);
+	let previewTab = $state<'workspace' | 'login' | 'preloader'>('workspace');
+
+	let errorMessage = $state<string | null>(null);
+	let successMessage = $state<string | null>(null);
+	let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+	let logoFileInput = $state<HTMLInputElement | null>(null);
+	let faviconFileInput = $state<HTMLInputElement | null>(null);
+
+	const isDirty = $derived(JSON.stringify(draft) !== JSON.stringify(branding.saved));
+
+	const shapeOptions: Array<{ id: LogoShape; label: string; desc: string }> = [
+		{ id: 'rounded', label: 'Rounded Box', desc: 'Kotak sudut membulat' },
+		{ id: 'circle', label: 'Lingkaran', desc: 'Badge bulat penuh' },
+		{ id: 'hexagon', label: 'Hexagon', desc: 'Segi enam presisi' },
+		{ id: 'plain', label: 'Tanpa Bingkai', desc: 'Logo transparan murni' }
+	];
+
+	const surfaceOptions: Array<{ id: SurfaceTheme; label: string; desc: string; swatch: string }> = [
+		{ id: 'warm', label: 'Warm Ivory', desc: 'Putih gading hangat nyaman di mata', swatch: '#FAF9F6' },
+		{ id: 'clean', label: 'Crisp White', desc: 'Putih bersih bergaya korporat modern', swatch: '#F8FAFC' },
+		{ id: 'tinted', label: 'Soft Brand Tint', desc: 'Sentuhan halus dari warna aksen', swatch: 'var(--accent)' },
+		{ id: 'slate', label: 'Cool Zinc', desc: 'Abu-abu netral kontras tegas', swatch: '#F4F4F5' }
+	];
+
+	const sidebarOptions: Array<{ id: SidebarStyle; label: string; desc: string }> = [
+		{ id: 'match', label: 'Selaras Workspace', desc: 'Menyatu dengan warna latar utama' },
+		{ id: 'white', label: 'Putih Kontras', desc: 'Panel putih bersih terpisah' },
+		{ id: 'dark', label: 'Dark Charcoal', desc: 'Sidebar gelap elegan kontras tinggi' }
+	];
+
+	const radiusOptions: Array<{ id: RadiusPreset; label: string; sample: string }> = [
+		{ id: 'sharp', label: 'Tegas (Sharp)', sample: 'rounded-sm' },
+		{ id: 'balanced', label: 'Proporsional', sample: 'rounded-lg' },
+		{ id: 'rounded', label: 'Lembut (Rounded)', sample: 'rounded-2xl' }
+	];
+
+	const fontOptions: Array<{ id: FontPreset; label: string; desc: string }> = [
+		{ id: 'system', label: 'Modern System', desc: 'Seimbang, cepat & tajam' },
+		{ id: 'geometric', label: 'Geometric UI', desc: 'Presisi untuk data & tabel' },
+		{ id: 'humanist', label: 'Humanist Sans', desc: 'Hangat & ramah dibaca' },
+		{ id: 'mono_accent', label: 'Tech Editorial', desc: 'Heading rapat bergaya engineering' }
+	];
+
+	const loginThemeOptions: Array<{ id: LoginTheme; label: string; desc: string }> = [
+		{ id: 'dark', label: 'Dark Obsidian', desc: 'Kanvas gelap dramatis & fokus' },
+		{ id: 'light', label: 'Light Minimal', desc: 'Terang bersih selaras permukaan' }
+	];
+
+	const loginPatternOptions: Array<{ id: LoginPattern; label: string; desc: string }> = [
+		{ id: 'honeycomb', label: 'Honeycomb Wave', desc: 'Sel sarang lebah berpindah & multi-warna' },
+		{ id: 'grid', label: 'Cyber Circuit Grid', desc: 'Node bergerak & sinar laser garis kisi' },
+		{ id: 'dots', label: 'Living Constellation', desc: 'Partikel melayang & garis rasi dinamis' },
+		{ id: 'aurora', label: 'Floating Aurora', desc: 'Pendaran cahaya orbit & partikel bokeh' }
+	];
+
+	const preloaderStyleOptions: Array<{
+		id: PreloaderStyle;
+		label: string;
+		desc: string;
+		icon: typeof Hexagon;
+	}> = [
+		{
+			id: 'honeycomb',
+			label: 'Honeycomb Cluster',
+			desc: '7 sel heksagonal multi-warna',
+			icon: Hexagon
+		},
+		{
+			id: 'orbital',
+			label: 'Orbital Radar',
+			desc: 'Cincin orbit ganda & satelit',
+			icon: Orbit
+		},
+		{
+			id: 'pulse_grid',
+			label: 'Matrix Pulse',
+			desc: 'Matriks kotak 3x3 diagonal',
+			icon: Grid3x3
+		},
+		{
+			id: 'wave_bars',
+			label: 'Equalizer Wave',
+			desc: 'Logo mengambang & bar frekuensi',
+			icon: AudioWaveform
+		},
+		{
+			id: 'minimal',
+			label: 'Precision Halo',
+			desc: 'Spinner tipis minimalis bersih',
+			icon: CircleDashed
+		}
+	];
+
+	const preloaderThemeOptions: Array<{
+		id: PreloaderTheme;
+		label: string;
+		swatch: string;
+	}> = [
+		{ id: 'dark', label: 'Dark Obsidian', swatch: '#121215' },
+		{
+			id: 'brand',
+			label: 'Brand Aura',
+			swatch: 'linear-gradient(135deg, var(--primary), #141418)'
+		},
+		{ id: 'light', label: 'Light Surface', swatch: '#FFFFFF' }
+	];
+
+	const preloaderDurationOptions: Array<{
+		id: PreloaderDuration;
+		time: string;
+		tag: string;
+	}> = [
+		{ id: 'fast', time: '1 Detik', tag: 'Cepat' },
+		{ id: 'normal', time: '2 Detik', tag: 'Standar' },
+		{ id: 'dramatic', time: '3.2 Detik', tag: 'Sinematik' }
+	];
+
+	const commonTimezones = [
+		'Asia/Jakarta',
+		'Asia/Makassar',
+		'Asia/Jayapura',
+		'Asia/Singapore',
+		'UTC',
+		'Europe/London',
+		'America/New_York'
+	];
+
+	const commonLocales = [
+		{ code: 'id', label: 'Bahasa Indonesia (id)' },
+		{ code: 'en-us', label: 'English — US (en-us)' },
+		{ code: 'en-gb', label: 'English — UK (en-gb)' }
+	];
+
+	function showSuccess(msg: string) {
+		successMessage = msg;
+		errorMessage = null;
+		if (toastTimer) clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => {
+			successMessage = null;
+		}, 4000);
+	}
+
+	function applyDraftPreview() {
+		branding.preview(draft);
+	}
+
+	function selectAccent(hex: string) {
+		draft.accent_color = hex.toUpperCase();
+		applyDraftPreview();
+	}
+
+	function handleHexInput(raw: string) {
+		const normalized = raw.startsWith('#') ? raw.toUpperCase() : `#${raw.toUpperCase()}`;
+		draft.accent_color = normalized;
+		if (/^#[0-9A-F]{6}$/.test(normalized)) {
+			applyDraftPreview();
+		}
+	}
+
+	async function optimizeImageToDataUrl(file: File, maxDim: number): Promise<string> {
+		const isVectorOrIco =
+			file.type === 'image/svg+xml' ||
+			file.type === 'image/x-icon' ||
+			file.type === 'image/vnd.microsoft.icon' ||
+			file.name.toLowerCase().endsWith('.svg') ||
+			file.name.toLowerCase().endsWith('.ico');
+
+		const rawDataUrl = await new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(String(reader.result ?? ''));
+			reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+			reader.readAsDataURL(file);
+		});
+
+		if (isVectorOrIco) {
+			if (rawDataUrl.length > 700_000) {
+				throw new Error('Ukuran file SVG/ICO terlalu besar (maksimal 500 KB).');
+			}
+			return rawDataUrl;
+		}
+
+		// Downscale raster images cleanly on an offscreen canvas while keeping transparency
+		return await new Promise<string>((resolve, reject) => {
+			const img = new Image();
+			img.onload = () => {
+				let width = img.naturalWidth || img.width;
+				let height = img.naturalHeight || img.height;
+				if (width > maxDim || height > maxDim) {
+					const ratio = Math.min(maxDim / width, maxDim / height);
+					width = Math.max(1, Math.round(width * ratio));
+					height = Math.max(1, Math.round(height * ratio));
+				}
+
+				const canvas = document.createElement('canvas');
+				canvas.width = width;
+				canvas.height = height;
+				const ctx = canvas.getContext('2d');
+				if (!ctx) {
+					resolve(rawDataUrl);
+					return;
+				}
+				ctx.clearRect(0, 0, width, height);
+				ctx.drawImage(img, 0, 0, width, height);
+				resolve(canvas.toDataURL('image/png'));
+			};
+			img.onerror = () => reject(new Error('File gambar tidak valid atau rusak.'));
+			img.src = rawDataUrl;
+		});
+	}
+
+	async function handleLogoUpload(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		errorMessage = null;
+		try {
+			const dataUrl = await optimizeImageToDataUrl(file, 256);
+			draft.logo_data_url = dataUrl;
+			draft.logo_mode = 'image';
+			applyDraftPreview();
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal memproses gambar logo.';
+		} finally {
+			input.value = '';
+		}
+	}
+
+	async function handleFaviconUpload(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		errorMessage = null;
+		try {
+			const dataUrl = await optimizeImageToDataUrl(file, 96);
+			draft.favicon_data_url = dataUrl;
+			applyDraftPreview();
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : 'Gagal memproses file favicon.';
+		} finally {
+			input.value = '';
+		}
+	}
+
+	function removeCustomLogo() {
+		draft.logo_data_url = '';
+		draft.logo_mode = 'icon';
+		applyDraftPreview();
+	}
+
+	function removeCustomFavicon() {
+		draft.favicon_data_url = '';
+		applyDraftPreview();
+	}
+
+	function discardChanges() {
+		draft = { ...branding.saved };
+		branding.revertPreview();
+		errorMessage = null;
+	}
+
+	async function loadBranding() {
+		loading = true;
+		errorMessage = null;
+		try {
+			const res = await branding.refresh();
+			draft = { ...branding.saved };
+			if (res?.system?.locale_default) localeDefault = res.system.locale_default;
+			if (res?.system?.timezone_default) timezoneDefault = res.system.timezone_default;
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat pengaturan branding.';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function saveBranding() {
+		if (!/^#[0-9A-Fa-f]{6}$/.test(draft.accent_color)) {
+			errorMessage = 'Kode warna aksen harus format HEX 6 digit (contoh: #2563EB).';
+			return;
+		}
+
+		saving = true;
+		errorMessage = null;
+		try {
+			const res = await api.put<BrandingApiPayload>('/api/v1/branding', {
+				branding: draft,
+				locale_default: localeDefault,
+				timezone_default: timezoneDefault
+			});
+			const committed = branding.commitSaved(res);
+			draft = { ...committed };
+			if (res.system?.locale_default) localeDefault = res.system.locale_default;
+			if (res.system?.timezone_default) timezoneDefault = res.system.timezone_default;
+			showSuccess('Branding & tema visual berhasil disimpan.');
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal menyimpan pengaturan branding.';
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function handleResetDefault() {
+		resetting = true;
+		errorMessage = null;
+		try {
+			const res = await api.post<BrandingApiPayload>('/api/v1/branding/reset', {});
+			const committed = branding.commitSaved(res);
+			draft = { ...committed };
+			confirmReset = false;
+			showSuccess('Branding dikembalikan ke tampilan bawaan.');
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal mereset branding.';
+		} finally {
+			resetting = false;
+		}
+	}
+
+	onMount(() => {
+		void loadBranding();
+	});
+
+	onDestroy(() => {
+		if (toastTimer) clearTimeout(toastTimer);
+		if (branding.previewing) {
+			branding.revertPreview();
+		}
+	});
+</script>
+
+<svelte:head>
+	<title>{branding.pageTitle('Branding & Tema')}</title>
+</svelte:head>
+
+<div class="space-y-6 pb-10">
+	<!-- =========================================================================
+	     UNIFIED STICKY DOCK: Action Toolbar + Collapsible Live Preview Stage
+	     Follows scroll smoothly (sticky top-16 z-20) and toggles open/closed!
+	     ========================================================================= -->
+	<div
+		class="isolate sticky top-16 z-20 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-zinc-900 shadow-md"
+	>
+		<!-- Always-Visible Top Toolbar -->
+		<div
+			class="flex flex-col gap-3 bg-white px-4 py-3 md:flex-row md:items-center md:justify-between"
+		>
+			<div class="min-w-0 flex-1">
+				<div class="flex flex-wrap items-center gap-2">
+					<h2 class="truncate text-base font-bold tracking-tight text-zinc-900">
+						Branding & Kustomisasi Visual
+					</h2>
+					{#if isDirty}
+						<Badge variant="secondary" class="shrink-0 bg-accent text-accent-foreground">
+							Belum Disimpan
+						</Badge>
+					{/if}
+				</div>
+				<p class="mt-0.5 truncate text-xs text-zinc-500">
+					Ubah tampilan portal dan pantau langsung hasilnya saat menggulir halaman.
+				</p>
+			</div>
+
+			<div class="flex shrink-0 flex-wrap items-center justify-end gap-2 md:flex-nowrap">
+				<Button
+					variant="outline"
+					size="sm"
+					onclick={() => (previewOpen = !previewOpen)}
+					class="shrink-0 border-zinc-200 bg-zinc-50 whitespace-nowrap text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
+				>
+					{#if previewOpen}
+						<EyeOff class="mr-1.5 size-3.5 text-primary" />
+						<span>Tutup Pratinjau</span>
+						<ChevronUp class="ml-1 size-3.5 opacity-65" />
+					{:else}
+						<Eye class="mr-1.5 size-3.5 text-primary" />
+						<span>Buka Pratinjau</span>
+						<ChevronDown class="ml-1 size-3.5 opacity-65" />
+					{/if}
+				</Button>
+
+				{#if isDirty}
+					<Button
+						variant="outline"
+						size="sm"
+						class="shrink-0 whitespace-nowrap"
+						onclick={discardChanges}
+						disabled={saving}
+					>
+						<Undo2 class="mr-1.5 size-3.5" />
+						Batal
+					</Button>
+				{/if}
+
+				{#if confirmReset}
+					<div
+						class="flex shrink-0 items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1 whitespace-nowrap"
+					>
+						<span class="text-xs font-medium text-destructive">Reset?</span>
+						<Button
+							variant="destructive"
+							size="sm"
+							class="h-7 shrink-0 px-2.5 text-xs"
+							onclick={handleResetDefault}
+							disabled={resetting}
+						>
+							{resetting ? '...' : 'Ya'}
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							class="h-7 shrink-0 px-2 text-xs"
+							onclick={() => (confirmReset = false)}
+							disabled={resetting}
+						>
+							Tidak
+						</Button>
+					</div>
+				{:else}
+					<Button
+						variant="outline"
+						size="sm"
+						class="shrink-0 whitespace-nowrap"
+						onclick={() => (confirmReset = true)}
+						disabled={saving || loading}
+					>
+						<RotateCcw class="mr-1.5 size-3.5" />
+						Reset
+					</Button>
+				{/if}
+
+				<Button
+					size="sm"
+					onclick={saveBranding}
+					disabled={saving || loading}
+					class="shrink-0 bg-primary whitespace-nowrap text-primary-foreground shadow-xs hover:bg-brand-hover"
+				>
+					<Save class="mr-1.5 size-3.5" />
+					{saving ? 'Menyimpan...' : 'Simpan'}
+				</Button>
+			</div>
+		</div>
+
+		<!-- Collapsible Live Preview Drawer (inside sticky dock!) -->
+		{#if previewOpen}
+			<div transition:slide={{ duration: 220, easing: cubicOut }} class="border-t border-zinc-200/80">
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-4 py-2"
+				>
+					<div class="flex items-center gap-1.5 text-xs font-semibold text-zinc-700">
+						<Eye class="size-3.5 text-primary" />
+						<span>Pratinjau Langsung</span>
+					</div>
+					<div
+						class="inline-flex flex-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs"
+					>
+						<button
+							type="button"
+							onclick={() => (previewTab = 'workspace')}
+							class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors {previewTab ===
+							'workspace'
+								? 'bg-primary text-primary-foreground shadow-2xs'
+								: 'text-zinc-600 hover:text-zinc-900'}"
+						>
+							<Monitor class="size-3.5" />
+							Workspace
+						</button>
+						<button
+							type="button"
+							onclick={() => (previewTab = 'login')}
+							class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors {previewTab ===
+							'login'
+								? 'bg-primary text-primary-foreground shadow-2xs'
+								: 'text-zinc-600 hover:text-zinc-900'}"
+						>
+							<Lock class="size-3.5" />
+							Halaman Login
+						</button>
+						<button
+							type="button"
+							onclick={() => (previewTab = 'preloader')}
+							class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors {previewTab ===
+							'preloader'
+								? 'bg-primary text-primary-foreground shadow-2xs'
+								: 'text-zinc-600 hover:text-zinc-900'}"
+						>
+							<LoaderCircle class="size-3.5" />
+							Preloader
+						</button>
+					</div>
+				</div>
+
+				{#if previewTab === 'workspace'}
+					<div class="flex min-h-[190px] flex-col sm:flex-row" style="background: var(--background);">
+						<!-- Mini Sidebar -->
+						<div
+							class="flex w-full shrink-0 flex-col justify-between border-b p-3 sm:w-46 sm:border-r sm:border-b-0"
+							style="background: var(--sidebar); color: var(--sidebar-foreground); border-color: var(--sidebar-border);"
+						>
+							<div class="space-y-2.5">
+								<BriskLogo
+									size="sm"
+									inverted={draft.sidebar_style === 'dark'}
+									configOverride={draft}
+								/>
+								<div class="space-y-1 pt-0.5 text-xs">
+									<div
+										class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold"
+										style="background: var(--primary); color: var(--primary-foreground);"
+									>
+										<span class="size-2 rounded-full bg-current opacity-80"></span>
+										<span>Dashboard</span>
+									</div>
+									<div class="flex items-center gap-2 rounded-lg px-2.5 py-1 opacity-70">
+										<span class="size-2 rounded-full bg-current opacity-40"></span>
+										<span>Daftar Tiket</span>
+									</div>
+								</div>
+							</div>
+							<div
+								class="mt-2 flex items-center gap-2 border-t pt-2 text-[11px] opacity-80"
+								style="border-color: var(--sidebar-border);"
+							>
+								<span
+									class="flex size-5 items-center justify-center rounded-full bg-primary/20 text-[9px] font-bold text-primary"
+								>
+									AD
+								</span>
+								<span class="truncate font-medium">{draft.organization || draft.app_name}</span>
+							</div>
+						</div>
+
+						<!-- Mini Main Workspace -->
+						<div class="flex flex-1 flex-col justify-between p-3.5 text-foreground">
+							<div class="flex items-center justify-between border-b pb-2">
+								<span class="truncate text-xs font-semibold text-foreground">
+									{draft.header_title.trim() ||
+										(draft.app_subtitle
+											? `${draft.app_name} — ${draft.app_subtitle}`
+											: draft.app_name)}
+								</span>
+								<span
+									class="rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-semibold text-accent-foreground"
+								>
+									Aksen Aktif
+								</span>
+							</div>
+
+							<div class="my-2.5 grid gap-2.5 sm:grid-cols-2">
+								<div class="rounded-xl border bg-card p-2.5 shadow-2xs">
+									<div class="text-[11px] text-muted-foreground">Tiket Aktif</div>
+									<div class="mt-0.5 text-lg font-bold text-primary">24</div>
+								</div>
+								<div class="flex flex-col justify-between rounded-xl border bg-card p-2.5 shadow-2xs">
+									<div class="text-[11px] text-muted-foreground">Contoh Tombol Utama</div>
+									<div class="mt-1.5 flex items-center gap-2">
+										<span
+											class="inline-flex items-center rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground"
+										>
+											Kirim Balasan
+										</span>
+										<span
+											class="inline-flex items-center rounded-lg border border-primary/25 bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground"
+										>
+											#14008
+										</span>
+									</div>
+								</div>
+							</div>
+
+							<div class="flex items-center justify-between text-[11px] text-muted-foreground">
+								<span>{branding.footerDisplay}</span>
+								{#if draft.show_powered_by}
+									<span class="rounded-full border px-2 py-0.5 text-[10px]">Powered by Zammad</span>
+								{:else}
+									<span class="text-[10px] italic">White-label penuh</span>
+								{/if}
+							</div>
+						</div>
+					</div>
+				{:else if previewTab === 'login'}
+					<div
+						class="relative flex min-h-[195px] flex-col items-center justify-center overflow-hidden p-4 {draft.login_theme ===
+						'dark'
+							? 'bg-[#121215] text-[#FAF9F6]'
+							: 'bg-background text-foreground'}"
+					>
+						<LoginBackdrop pattern={draft.login_pattern} theme={draft.login_theme} compact />
+
+						<div
+							class="relative z-10 w-full max-w-xs rounded-2xl border p-3.5 backdrop-blur-md {draft.login_theme ===
+							'dark'
+								? 'border-white/10 bg-[#18181D]/90'
+								: 'border-border bg-card/95 shadow-md'}"
+						>
+							<div class="mb-2.5 flex items-center gap-2.5">
+								<BriskLogo
+									size="sm"
+									showText={false}
+									inverted={draft.login_theme === 'dark'}
+									configOverride={draft}
+								/>
+								<div class="min-w-0">
+									<div class="truncate text-sm font-bold">{draft.login_heading || 'Masuk'}</div>
+									<div class="truncate text-[10px] opacity-70">
+										{draft.login_subheading || 'Masukkan akun Anda'}
+									</div>
+								</div>
+							</div>
+							<div class="space-y-1.5">
+								<div
+									class="h-7 rounded-lg border px-2.5 py-1 text-[11px] opacity-60 {draft.login_theme ===
+									'dark'
+										? 'border-white/10 bg-[#111114]'
+										: 'border-input bg-background'}"
+								>
+									nama@instansi.id
+								</div>
+								<div
+									class="flex h-7 items-center justify-center rounded-lg bg-primary text-[11px] font-semibold text-primary-foreground"
+								>
+									{draft.login_heading || 'Masuk'} →
+								</div>
+							</div>
+						</div>
+					</div>
+				{:else}
+					<BriskPreloader embedded configOverride={draft} />
+				{/if}
+			</div>
+		{/if}
+	</div>
+
+	{#if errorMessage}
+		<div
+			transition:fade={{ duration: 150 }}
+			class="flex items-center gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+		>
+			<AlertCircle class="size-4 shrink-0" />
+			<span>{errorMessage}</span>
+		</div>
+	{/if}
+
+	{#if successMessage}
+		<div
+			transition:fade={{ duration: 150 }}
+			class="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700"
+		>
+			<CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
+			<span>{successMessage}</span>
+		</div>
+	{/if}
+
+	<!-- =========================================================================
+	     1. IDENTITAS BRAND & ORGANISASI
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<Card.Title class="flex items-center gap-2 text-base">
+				<Building2 class="size-4 text-primary" />
+				<span>1. Identitas Aplikasi & Organisasi</span>
+			</Card.Title>
+			<Card.Description>
+				Nama utama aplikasi, tagline pendamping, judul pada bar atas, serta nama instansi/perusahaan.
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="grid gap-4 sm:grid-cols-2">
+			<div class="space-y-1.5">
+				<Label for="b-app-name">Nama Aplikasi / Brand</Label>
+				<Input
+					id="b-app-name"
+					bind:value={draft.app_name}
+					oninput={applyDraftPreview}
+					placeholder="Contoh: Brisk / Helpdesk TIK"
+					maxlength={60}
+				/>
+				<p class="text-[11px] text-muted-foreground">
+					Muncul di sidebar, halaman login, preloader, dan judul tab browser.
+				</p>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="b-subtitle">Subjudul / Tagline Singkat</Label>
+				<Input
+					id="b-subtitle"
+					bind:value={draft.app_subtitle}
+					oninput={applyDraftPreview}
+					placeholder="Contoh: IT Helpdesk / Layanan Pelanggan"
+					maxlength={60}
+				/>
+				<p class="text-[11px] text-muted-foreground">
+					Kosongkan jika hanya ingin menampilkan nama aplikasi saja.
+				</p>
+			</div>
+
+			<div class="space-y-1.5 sm:col-span-2">
+				<Label for="b-header">Judul Header Portal (Top Bar Desktop)</Label>
+				<Input
+					id="b-header"
+					bind:value={draft.header_title}
+					oninput={applyDraftPreview}
+					placeholder="Contoh: Portal Layanan Bantuan & Tiket Terpadu"
+					maxlength={120}
+				/>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="b-org">Nama Organisasi / Instansi</Label>
+				<Input
+					id="b-org"
+					bind:value={draft.organization}
+					oninput={applyDraftPreview}
+					placeholder="Contoh: PT Nusantara Digital"
+					maxlength={100}
+				/>
+				<p class="text-[11px] text-muted-foreground">
+					Tersinkron otomatis ke footer notifikasi email Zammad.
+				</p>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="b-footer">Teks Copyright Footer (Opsional)</Label>
+				<Input
+					id="b-footer"
+					bind:value={draft.footer_text}
+					oninput={applyDraftPreview}
+					placeholder="Otomatis: © {new Date().getFullYear()} {draft.organization || draft.app_name}"
+					maxlength={120}
+				/>
+			</div>
+		</Card.Content>
+	</Card.Root>
+
+	<!-- =========================================================================
+	     2. LOGO, IKON LAMBANG & FAVICON
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<Card.Title class="flex items-center gap-2 text-base">
+				<ImagePlus class="size-4 text-primary" />
+				<span>2. Logo, Lambang Ikon & Favicon</span>
+			</Card.Title>
+			<Card.Description>
+				Pilih dari 10 lambang vektor tajam bawaan atau unggah file logo instansi/perusahaan sendiri.
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="space-y-6">
+			<!-- Mode Selector -->
+			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+				<button
+					type="button"
+					onclick={() => {
+						draft.logo_mode = 'icon';
+						applyDraftPreview();
+					}}
+					class="flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors {draft.logo_mode ===
+					'icon'
+						? 'border-primary bg-accent text-accent-foreground ring-2 ring-primary/15'
+						: 'bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'}"
+				>
+					<Sparkles class="size-3.5 shrink-0" />
+					<span>Preset Ikon Vektor (10 Pilihan)</span>
+				</button>
+
+				<button
+					type="button"
+					onclick={() => logoFileInput?.click()}
+					class="flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors {draft.logo_mode ===
+					'image'
+						? 'border-primary bg-accent text-accent-foreground ring-2 ring-primary/15'
+						: 'bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'}"
+				>
+					<ImagePlus class="size-3.5 shrink-0" />
+					<span>{draft.logo_data_url ? 'Ganti Gambar Logo Kustom' : 'Upload Logo (PNG / SVG / WebP)'}</span>
+				</button>
+
+				<input
+					bind:this={logoFileInput}
+					type="file"
+					accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif"
+					class="hidden"
+					onchange={handleLogoUpload}
+				/>
+			</div>
+
+			{#if draft.logo_mode === 'image' && draft.logo_data_url}
+				<div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/30 p-3.5 sm:flex-row sm:items-center">
+					<div class="flex min-w-0 items-center gap-3.5">
+						<div class="flex size-14 shrink-0 items-center justify-center rounded-xl border bg-card p-2">
+							<img src={draft.logo_data_url} alt="Logo Kustom" class="size-full object-contain" />
+						</div>
+						<div class="min-w-0 text-xs">
+							<div class="font-semibold text-foreground">Logo Kustom Aktif</div>
+							<p class="mt-0.5 text-muted-foreground">
+								Tips: Pilih bentuk bingkai <strong>Tanpa Bingkai</strong> di bawah jika logo PNG/SVG Anda sudah memiliki bentuk sendiri.
+							</p>
+						</div>
+					</div>
+					<Button
+						variant="outline"
+						size="sm"
+						class="shrink-0 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+						onclick={removeCustomLogo}
+					>
+						<Trash2 class="mr-1.5 size-3.5" />
+						Hapus Logo
+					</Button>
+				</div>
+			{:else}
+				<!-- 10 Curated Vector Icon Presets -->
+				<div class="space-y-2">
+					<Label class="text-xs text-muted-foreground">Pilih Lambang Ikon Aplikasi</Label>
+					<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+						{#each LOGO_ICON_PRESETS as preset (preset.id)}
+							{@const selected = draft.logo_icon === preset.id && draft.logo_mode === 'icon'}
+							<button
+								type="button"
+								onclick={() => {
+									draft.logo_mode = 'icon';
+									draft.logo_icon = preset.id as LogoIconKey;
+									applyDraftPreview();
+								}}
+								class="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all {selected
+									? 'border-primary bg-accent text-accent-foreground ring-2 ring-primary/20'
+									: 'bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'}"
+							>
+								<svg viewBox="0 0 24 24" fill="none" class="size-5 text-primary">
+									{@html getLogoIconSvg(preset.id)}
+								</svg>
+								<span class="text-[11px] font-medium">{preset.label}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			<!-- Logo Frame Shape -->
+			<div class="space-y-2">
+				<Label class="text-xs text-muted-foreground">Bentuk Bingkai Logo</Label>
+				<div class="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+					{#each shapeOptions as opt (opt.id)}
+						<button
+							type="button"
+							onclick={() => {
+								draft.logo_shape = opt.id;
+								applyDraftPreview();
+							}}
+							class="flex flex-col items-start rounded-xl border p-3 text-left transition-all {draft.logo_shape ===
+							opt.id
+								? 'border-primary bg-accent/70 ring-2 ring-primary/20'
+								: 'bg-card hover:border-primary/40'}"
+						>
+							<div class="mb-2">
+								<BriskLogo
+									size="sm"
+									showText={false}
+									configOverride={{ ...draft, logo_shape: opt.id }}
+								/>
+							</div>
+							<span class="text-xs font-semibold text-foreground">{opt.label}</span>
+							<span class="text-[11px] text-muted-foreground">{opt.desc}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Custom Favicon -->
+			<div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/25 p-3.5 sm:flex-row sm:items-center">
+				<div class="flex min-w-0 flex-1 items-center gap-3">
+					<img
+						src={branding.faviconHref}
+						alt="Favicon Preview"
+						class="size-9 shrink-0 rounded-lg border bg-card p-1 object-contain"
+					/>
+					<div class="min-w-0 text-xs">
+						<div class="font-semibold text-foreground">Ikon Tab Browser (Favicon)</div>
+						<p class="text-muted-foreground">
+							{#if draft.favicon_data_url}
+								Menggunakan file favicon kustom yang diunggah.
+							{:else}
+								Otomatis menyesuaikan warna aksen & logo aplikasi secara dinamis.
+							{/if}
+						</p>
+					</div>
+				</div>
+				<div class="flex shrink-0 items-center gap-2">
+					<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap text-xs" onclick={() => faviconFileInput?.click()}>
+						Upload Favicon
+					</Button>
+					{#if draft.favicon_data_url}
+						<Button variant="ghost" size="sm" class="shrink-0 whitespace-nowrap text-xs text-destructive" onclick={removeCustomFavicon}>
+							Reset Otomatis
+						</Button>
+					{/if}
+					<input
+						bind:this={faviconFileInput}
+						type="file"
+						accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/webp"
+						class="hidden"
+						onchange={handleFaviconUpload}
+					/>
+				</div>
+			</div>
+		</Card.Content>
+	</Card.Root>
+
+	<!-- =========================================================================
+	     3. WARNA AKSEN & PALET TEMA
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<Card.Title class="flex items-center gap-2 text-base">
+				<Palette class="size-4 text-primary" />
+				<span>3. Warna Aksen Aplikasi</span>
+			</Card.Title>
+			<Card.Description>
+				Mengatur warna tombol utama, navigasi aktif, tautan, indikator fokus, pendaran login, serta badge aksen di seluruh halaman.
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="space-y-5">
+			<div class="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+				{#each ACCENT_PRESETS as preset (preset.id)}
+					{@const active = draft.accent_color.toUpperCase() === preset.hex.toUpperCase()}
+					<button
+						type="button"
+						onclick={() => selectAccent(preset.hex)}
+						class="group flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all {active
+							? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+							: 'bg-card hover:border-primary/40'}"
+					>
+						<span
+							class="flex size-7 shrink-0 items-center justify-center rounded-full shadow-xs"
+							style="background-color: {preset.hex};"
+						>
+							{#if active}
+								<Check class="size-3.5 text-white drop-shadow-xs" />
+							{/if}
+						</span>
+						<span class="min-w-0 flex-1">
+							<span class="block truncate text-xs font-semibold text-foreground">{preset.name}</span>
+							<span class="block truncate text-[10px] text-muted-foreground">{preset.note}</span>
+						</span>
+					</button>
+				{/each}
+			</div>
+
+			<!-- Custom Hex Color Picker -->
+			<div class="flex flex-col gap-3 rounded-xl border bg-muted/25 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+				<div class="min-w-0 flex-1">
+					<div class="text-xs font-semibold text-foreground">Warna Kustom Bebas (HEX)</div>
+					<p class="text-[11px] text-muted-foreground">
+						Kontras teks, efek hover, dan warna latar aksen lembut dihitung otomatis.
+					</p>
+				</div>
+				<div class="flex shrink-0 items-center gap-2.5">
+					<input
+						type="color"
+						value={/^#[0-9A-Fa-f]{6}$/.test(draft.accent_color) ? draft.accent_color : DEFAULT_BRANDING.accent_color}
+						oninput={(e) => selectAccent((e.currentTarget as HTMLInputElement).value)}
+						class="h-9 w-12 cursor-pointer rounded-lg border bg-card p-0.5"
+						aria-label="Pilih warna aksen"
+					/>
+					<Input
+						value={draft.accent_color}
+						oninput={(e) => handleHexInput((e.currentTarget as HTMLInputElement).value)}
+						placeholder="#2563EB"
+						maxlength={7}
+						class="h-9 w-28 font-mono text-xs uppercase"
+					/>
+				</div>
+			</div>
+		</Card.Content>
+	</Card.Root>
+
+	<!-- =========================================================================
+	     4. NUANSA PERMUKAAN, SIDEBAR, SUDUT & TIPOGRAFI
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<Card.Title class="flex items-center gap-2 text-base">
+				<LayoutTemplate class="size-4 text-primary" />
+				<span>4. Gaya Permukaan, Sidebar, Sudut & Tipografi</span>
+			</Card.Title>
+			<Card.Description>
+				Kombinasikan karakter kanvas workspace, kontras sidebar, kelengkungan kartu, dan jenis huruf.
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="space-y-6">
+			<!-- Surface Theme -->
+			<div class="space-y-2">
+				<Label class="text-xs text-muted-foreground">Nuansa Permukaan Workspace</Label>
+				<div class="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+					{#each surfaceOptions as surf (surf.id)}
+						<button
+							type="button"
+							onclick={() => {
+								draft.surface_theme = surf.id;
+								applyDraftPreview();
+							}}
+							class="flex flex-col items-start rounded-xl border p-3 text-left transition-all {draft.surface_theme ===
+							surf.id
+								? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+								: 'bg-card hover:border-primary/40'}"
+						>
+							<span
+								class="mb-2 size-6 rounded-md border shadow-2xs"
+								style="background: {surf.swatch};"
+							></span>
+							<span class="text-xs font-semibold text-foreground">{surf.label}</span>
+							<span class="mt-0.5 text-[11px] text-muted-foreground">{surf.desc}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Sidebar Style -->
+			<div class="space-y-2">
+				<Label class="text-xs text-muted-foreground">Gaya Sidebar Desktop</Label>
+				<div class="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+					{#each sidebarOptions as sb (sb.id)}
+						<button
+							type="button"
+							onclick={() => {
+								draft.sidebar_style = sb.id;
+								applyDraftPreview();
+							}}
+							class="flex items-start gap-3 rounded-xl border p-3 text-left transition-all {draft.sidebar_style ===
+							sb.id
+								? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+								: 'bg-card hover:border-primary/40'}"
+						>
+							<span
+								class="mt-0.5 flex h-7 w-9 shrink-0 overflow-hidden rounded-md border {sb.id === 'dark'
+									? 'border-zinc-700'
+									: 'border-border'}"
+							>
+								<span
+									class="w-3.5 border-r {sb.id === 'dark'
+										? 'border-zinc-700 bg-[#141418]'
+										: sb.id === 'white'
+											? 'bg-white'
+											: 'bg-[#FAF9F6]'}"
+								></span>
+								<span class="flex-1 bg-muted/60"></span>
+							</span>
+							<span class="min-w-0">
+								<span class="block text-xs font-semibold text-foreground">{sb.label}</span>
+								<span class="block text-[11px] text-muted-foreground">{sb.desc}</span>
+							</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Corner Radius & Font Preset -->
+			<div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+				<div class="space-y-2">
+					<Label class="text-xs text-muted-foreground">Kelengkungan Sudut Komponen</Label>
+					<div class="grid grid-cols-3 gap-2">
+						{#each radiusOptions as rad (rad.id)}
+							<button
+								type="button"
+								onclick={() => {
+									draft.radius_preset = rad.id;
+									applyDraftPreview();
+								}}
+								class="flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all {draft.radius_preset ===
+								rad.id
+									? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+									: 'bg-card hover:border-primary/40'}"
+							>
+								<span class="h-6 w-10 border-2 border-primary bg-primary/10 {rad.sample}"></span>
+								<span class="text-[11px] font-semibold">{rad.label}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<div class="space-y-2">
+					<Label class="text-xs text-muted-foreground">Karakter Tipografi</Label>
+					<div class="grid grid-cols-2 gap-2">
+						{#each fontOptions as fn (fn.id)}
+							<button
+								type="button"
+								onclick={() => {
+									draft.font_preset = fn.id;
+									applyDraftPreview();
+								}}
+								class="flex flex-col items-start rounded-xl border p-2.5 text-left transition-all {draft.font_preset ===
+								fn.id
+									? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+									: 'bg-card hover:border-primary/40'}"
+							>
+								<span class="text-xs font-semibold text-foreground">{fn.label}</span>
+								<span class="text-[10px] text-muted-foreground">{fn.desc}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			</div>
+		</Card.Content>
+	</Card.Root>
+
+	<!-- =========================================================================
+	     5. HALAMAN LOGIN
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<Card.Title class="flex items-center gap-2 text-base">
+				<KeyRound class="size-4 text-primary" />
+				<span>5. Kustomisasi Halaman Login</span>
+			</Card.Title>
+			<Card.Description>
+				Atur suasana halaman masuk (tema kanvas gelap/terang, motif animasi latar belakang, serta teks sapaan).
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="space-y-5">
+			<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+				<div class="space-y-2">
+					<Label class="text-xs text-muted-foreground">Tema Kanvas Login</Label>
+					<div class="grid grid-cols-2 gap-2">
+						{#each loginThemeOptions as lt (lt.id)}
+							<button
+								type="button"
+								onclick={() => {
+									draft.login_theme = lt.id;
+									previewTab = 'login';
+									applyDraftPreview();
+								}}
+								class="flex flex-col items-start rounded-xl border p-3 text-left transition-all {draft.login_theme ===
+								lt.id
+									? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+									: 'bg-card hover:border-primary/40'}"
+							>
+								<span class="text-xs font-semibold text-foreground">{lt.label}</span>
+								<span class="mt-0.5 text-[10px] text-muted-foreground">{lt.desc}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<div class="space-y-2">
+					<Label class="text-xs text-muted-foreground">Motif Animasi Latar Login</Label>
+					<div class="grid grid-cols-2 gap-2">
+						{#each loginPatternOptions as lp (lp.id)}
+							<button
+								type="button"
+								onclick={() => {
+									draft.login_pattern = lp.id;
+									previewTab = 'login';
+									applyDraftPreview();
+								}}
+								class="flex flex-col items-start rounded-xl border p-2.5 text-left transition-all {draft.login_pattern ===
+								lp.id
+									? 'border-primary bg-accent/60 ring-2 ring-primary/20'
+									: 'bg-card hover:border-primary/40'}"
+							>
+								<span class="text-xs font-semibold text-foreground">{lp.label}</span>
+								<span class="text-[10px] text-muted-foreground">{lp.desc}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			</div>
+
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div class="space-y-1.5">
+					<Label for="b-login-heading">Judul Kartu Login</Label>
+					<Input
+						id="b-login-heading"
+						bind:value={draft.login_heading}
+						oninput={applyDraftPreview}
+						placeholder="Masuk"
+						maxlength={60}
+					/>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="b-login-sub">Subjudul Kartu Login</Label>
+					<Input
+						id="b-login-sub"
+						bind:value={draft.login_subheading}
+						oninput={applyDraftPreview}
+						placeholder="Masukkan akun Anda untuk mengakses portal."
+						maxlength={120}
+					/>
+				</div>
+			</div>
+		</Card.Content>
+	</Card.Root>
+
+	<!-- =========================================================================
+	     6. KUSTOMISASI PRELOADER PEMBUKA (Dedicated Spacious Card)
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+				<div>
+					<Card.Title class="flex items-center gap-2 text-base">
+						<LoaderCircle class="size-4 text-primary" />
+						<span>6. Kustomisasi Preloader Pembuka</span>
+					</Card.Title>
+					<Card.Description class="mt-1">
+						Pilih gaya animasi, tema latar, durasi tampil, serta teks status saat portal dibuka.
+					</Card.Description>
+				</div>
+				<Button
+					variant="outline"
+					size="sm"
+					class="shrink-0 self-start whitespace-nowrap text-xs sm:self-center"
+					onclick={() => {
+						previewOpen = true;
+						previewTab = 'preloader';
+					}}
+				>
+					<Eye class="mr-1.5 size-3.5 text-primary" />
+					Pratinjau Preloader
+				</Button>
+			</div>
+		</Card.Header>
+
+		<Card.Content class="space-y-5">
+			<!-- Enable / Disable Toggle Banner -->
+			<label
+				class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-muted/25 px-4 py-3 select-none"
+			>
+				<div class="flex items-start gap-3">
+					<input
+						type="checkbox"
+						bind:checked={draft.show_preloader}
+						onchange={() => {
+							if (draft.show_preloader) previewTab = 'preloader';
+							applyDraftPreview();
+						}}
+						class="mt-0.5 size-4 rounded border-input accent-primary"
+					/>
+					<div class="text-xs">
+						<div class="font-semibold text-foreground">Tampilkan Animasi Preloader Pembuka</div>
+						<div class="text-muted-foreground">
+							Matikan opsi ini jika ingin langsung masuk ke halaman tanpa layar animasi pembuka.
+						</div>
+					</div>
+				</div>
+				<Badge variant="secondary" class="shrink-0">
+					{draft.show_preloader ? 'Aktif' : 'Nonaktif'}
+				</Badge>
+			</label>
+
+			{#if draft.show_preloader}
+				<!-- 5 Spacious Horizontal Preloader Style Cards (3-col max so nothing cramps) -->
+				<div class="space-y-2">
+					<Label class="text-xs text-muted-foreground">Gaya Animasi Preloader</Label>
+					<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+						{#each preloaderStyleOptions as pst (pst.id)}
+							{@const Icon = pst.icon}
+							{@const active = draft.preloader_style === pst.id}
+							<button
+								type="button"
+								onclick={() => {
+									draft.preloader_style = pst.id;
+									previewTab = 'preloader';
+									applyDraftPreview();
+								}}
+								class="flex items-center gap-3 rounded-xl border p-3 text-left transition-all {active
+									? 'border-primary bg-accent/70 ring-2 ring-primary/20'
+									: 'bg-card hover:border-primary/40'}"
+							>
+								<span
+									class="flex size-9 shrink-0 items-center justify-center rounded-lg border {active
+										? 'border-primary/30 bg-primary text-primary-foreground'
+										: 'border-border bg-muted/50 text-primary'}"
+								>
+									<Icon class="size-4" />
+								</span>
+								<span class="min-w-0 flex-1">
+									<span class="block truncate text-xs font-semibold text-foreground">
+										{pst.label}
+									</span>
+									<span class="mt-0.5 block truncate text-[11px] text-muted-foreground">
+										{pst.desc}
+									</span>
+								</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<!-- Two Roomy Columns: Theme Swatches + Clean Duration Cards -->
+				<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+					<div class="space-y-2">
+						<Label class="text-xs text-muted-foreground">Tema Latar Preloader</Label>
+						<div class="grid grid-cols-3 gap-2.5">
+							{#each preloaderThemeOptions as pth (pth.id)}
+								{@const active = draft.preloader_theme === pth.id}
+								<button
+									type="button"
+									onclick={() => {
+										draft.preloader_theme = pth.id;
+										previewTab = 'preloader';
+										applyDraftPreview();
+									}}
+									class="flex flex-col items-center justify-center gap-2 rounded-xl border px-2.5 py-3 text-center transition-all {active
+										? 'border-primary bg-accent/70 ring-2 ring-primary/20'
+										: 'bg-card hover:border-primary/40'}"
+								>
+									<span
+										class="size-6 rounded-full border border-zinc-300 shadow-2xs"
+										style="background: {pth.swatch};"
+									></span>
+									<span class="w-full truncate text-xs font-semibold text-foreground">
+										{pth.label}
+									</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+
+					<div class="space-y-2">
+						<Label class="text-xs text-muted-foreground">Durasi Tampil</Label>
+						<div class="grid grid-cols-3 gap-2.5">
+							{#each preloaderDurationOptions as pdu (pdu.id)}
+								{@const active = draft.preloader_duration === pdu.id}
+								<button
+									type="button"
+									onclick={() => {
+										draft.preloader_duration = pdu.id;
+										applyDraftPreview();
+									}}
+									class="flex flex-col items-center justify-center gap-0.5 rounded-xl border px-2.5 py-3 text-center transition-all {active
+										? 'border-primary bg-accent/70 ring-2 ring-primary/20'
+										: 'bg-card hover:border-primary/40'}"
+								>
+									<span class="w-full truncate text-xs font-bold text-foreground">{pdu.time}</span>
+									<span class="w-full truncate text-[11px] text-muted-foreground">{pdu.tag}</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+				</div>
+
+				<!-- Full-Width Dedicated Row for Status Text -->
+				<div class="space-y-1.5">
+					<Label for="b-preloader-text">Teks Status Preloader</Label>
+					<Input
+						id="b-preloader-text"
+						bind:value={draft.preloader_text}
+						oninput={() => {
+							previewTab = 'preloader';
+							applyDraftPreview();
+						}}
+						placeholder="Contoh: Memuat portal layanan..."
+						maxlength={60}
+					/>
+				</div>
+			{/if}
+		</Card.Content>
+	</Card.Root>
+
+	<!-- =========================================================================
+	     7. ATRIBUSI WHITE-LABEL & LOKALISASI SISTEM
+	     ========================================================================= -->
+	<Card.Root>
+		<Card.Header class="pb-4">
+			<Card.Title class="flex items-center gap-2 text-base">
+				<Globe class="size-4 text-primary" />
+				<span>7. Mode White-Label & Lokalisasi Sistem</span>
+			</Card.Title>
+			<Card.Description>
+				Kontrol visibilitas badge atribusi mesin backend serta bahasa dan zona waktu default sistem.
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="space-y-5">
+			<label class="flex cursor-pointer items-start gap-2.5 rounded-xl border bg-muted/25 p-3.5 select-none">
+				<input
+					type="checkbox"
+					bind:checked={draft.show_powered_by}
+					onchange={applyDraftPreview}
+					class="mt-0.5 size-4 rounded border-input accent-primary"
+				/>
+				<span class="text-xs">
+					<span class="block font-semibold text-foreground">Tampilkan Badge "Powered by Zammad"</span>
+					<span class="text-muted-foreground">
+						Matikan opsi ini jika instansi/perusahaan Anda menginginkan tampilan <em>full white-label</em> bersih di pojok kanan bawah.
+					</span>
+				</span>
+			</label>
+
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div class="space-y-1.5">
+					<Label for="b-locale">Bahasa Sistem Default (Backend)</Label>
+					<select
+						id="b-locale"
+						bind:value={localeDefault}
+						class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
+					>
+						{#each commonLocales as loc (loc.code)}
+							<option value={loc.code}>{loc.label}</option>
+						{/each}
+					</select>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="b-tz">Zona Waktu Sistem (Timezone)</Label>
+					<select
+						id="b-tz"
+						bind:value={timezoneDefault}
+						class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
+					>
+						{#each commonTimezones as tz (tz)}
+							<option value={tz}>{tz}</option>
+						{/each}
+						{#if !commonTimezones.includes(timezoneDefault)}
+							<option value={timezoneDefault}>{timezoneDefault}</option>
+						{/if}
+					</select>
+				</div>
+			</div>
+		</Card.Content>
+	</Card.Root>
+</div>

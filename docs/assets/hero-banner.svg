@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="960" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B" />
+      <stop offset="60%" stop-color="#1F1F24" />
+      <stop offset="100%" stop-color="#2A1912" />
+    </linearGradient>
+    <linearGradient id="briskBox" x1="0" y1="0" x2="72" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4F17" />
+      <stop offset="100%" stop-color="#D93200" />
+    </linearGradient>
+    <radialGradient id="glow" cx="85%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#FF3E00" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FF3E00" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Card Background -->
+  <rect width="960" height="280" rx="24" fill="url(#bgGrad)" />
+  <rect width="960" height="280" rx="24" fill="url(#glow)" />
+  <rect x="1" y="1" width="958" height="278" rx="23" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="2" />
+
+  <!-- Subtle Grid Lines -->
+  <line x1="0" y1="70" x2="960" y2="70" stroke="#FFFFFF" stroke-opacity="0.03" />
+  <line x1="0" y1="140" x2="960" y2="140" stroke="#FFFFFF" stroke-opacity="0.03" />
+  <line x1="0" y1="210" x2="960" y2="210" stroke="#FFFFFF" stroke-opacity="0.03" />
+
+  <!-- Brisk Icon Box -->
+  <g transform="translate(64, 58)">
+    <rect width="68" height="68" rx="18" fill="url(#briskBox)" />
+    <path d="M38.5 13L18.5 38H33.5L31 55L51 30H36L38.5 13Z" fill="#FAF9F6" stroke="#FAF9F6" stroke-width="1.8" stroke-linejoin="round" />
+  </g>
+
+  <!-- Plus Connector -->
+  <text x="150" y="101" fill="#71717A" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="24" font-weight="600">×</text>
+
+  <!-- Zammad Geometric Bird Emblem Box -->
+  <g transform="translate(178, 58)">
+    <rect width="68" height="68" rx="18" fill="#27272A" stroke="#FFFFFF" stroke-opacity="0.1" />
+    <g transform="translate(12, 12) scale(1.83)">
+      <path d="M3 4.5L12 12L3 19.5V4.5Z" fill="#FF3E00" />
+      <path d="M12 12L21 4.5V19.5L12 12Z" fill="#F59E0B" />
+      <path d="M7.5 15.5L12 12L16.5 15.5L12 20.5L7.5 15.5Z" fill="#FAF9F6" />
+    </g>
+  </g>
+
+  <!-- Powered by Pill -->
+  <g transform="translate(266, 76)">
+    <rect width="176" height="32" rx="16" fill="#FF3E00" fill-opacity="0.14" stroke="#FF3E00" stroke-opacity="0.4" />
+    <circle cx="18" cy="16" r="4" fill="#FF5722" />
+    <text x="31" y="21" fill="#FFAB91" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.3">POWERED BY ZAMMAD</text>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="64" y="176" fill="#FAF9F6" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="40" font-weight="800" letter-spacing="-0.8">Brisk IT Helpdesk</text>
+  <text x="64" y="210" fill="#A1A1AA" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="17" font-weight="400">Portal Ticketing &amp; Layanan Bantuan Modern dengan Arsitektur Headless Zammad</text>
+
+  <!-- Tech Stack Pills on Bottom -->
+  <g transform="translate(64, 232)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="108" height="26" rx="8" fill="#27272A" />
+    <text x="54" y="17" text-anchor="middle" fill="#E4E4E7">Zammad 7.2+</text>
+
+    <rect x="118" y="0" width="92" height="26" rx="8" fill="#27272A" />
+    <text x="164" y="17" text-anchor="middle" fill="#FF7A4D">Svelte 5</text>
+
+    <rect x="220" y="0" width="122" height="26" rx="8" fill="#27272A" />
+    <text x="281" y="17" text-anchor="middle" fill="#38BDF8">Tailwind CSS v4</text>
+
+    <rect x="352" y="0" width="124" height="26" rx="8" fill="#27272A" />
+    <text x="414" y="17" text-anchor="middle" fill="#FBBF24">Ruby on Rails</text>
+
+    <rect x="486" y="0" width="132" height="26" rx="8" fill="#27272A" />
+    <text x="552" y="17" text-anchor="middle" fill="#60A5FA">Docker Compose</text>
+  </g>
+</svg>

@@ -1,0 +1,715 @@
+<script lang="ts">
+	import { branding } from '#lib/stores/branding.svelte.js';
+	import { onMount } from 'svelte';
+	import { fly } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { api, ApiError } from '#lib/api/client.js';
+	import { auth } from '#lib/stores/auth.svelte.js';
+	import { profileUpdateSchema } from '#lib/schemas/security.js';
+	import type { ZammadUser } from '#lib/types/zammad.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
+	import {
+		AlertCircle,
+		ArrowUpRight,
+		AtSign,
+		Building,
+		Camera,
+		Check,
+		CheckCircle2,
+		Eye,
+		EyeOff,
+		Headset,
+		ImagePlus,
+		KeyRound,
+		Lock,
+		Mail,
+		Phone,
+		RotateCcw,
+		Save,
+		ShieldCheck,
+		Star,
+		Trash2,
+		UserCog,
+		UserRound,
+		X
+	} from '@lucide/svelte';
+
+	interface AvatarRecord {
+		id: number;
+		store_hash: string;
+		default: boolean;
+		deletable: boolean;
+	}
+
+	let profile = $state<ZammadUser | null>(null);
+	let avatars = $state<AvatarRecord[]>([]);
+	let loading = $state(true);
+	let savingProfile = $state(false);
+	let uploadingAvatar = $state(false);
+	let showPassword = $state(false);
+
+	let errorMessage = $state<string | null>(null);
+	let successMessage = $state<string | null>(null);
+	let successTimer: ReturnType<typeof setTimeout> | null = null;
+
+	let firstname = $state('');
+	let lastname = $state('');
+	let email = $state('');
+	let department = $state('');
+	let phone = $state('');
+	let newPassword = $state('');
+
+	let fileInput: HTMLInputElement | undefined = $state();
+
+	function showSuccess(msg: string) {
+		if (successTimer) clearTimeout(successTimer);
+		successMessage = msg;
+		successTimer = setTimeout(() => {
+			successMessage = null;
+			successTimer = null;
+		}, 3200);
+	}
+
+	const displayFullname = $derived.by(() => {
+		const joined = [firstname.trim(), lastname.trim()].filter(Boolean).join(' ');
+		return joined || profile?.fullname || auth.displayName || 'Pengguna';
+	});
+
+	const initials = $derived.by(() => {
+		return (
+			displayFullname
+				.split(' ')
+				.map((p) => p[0])
+				.filter(Boolean)
+				.slice(0, 2)
+				.join('')
+				.toUpperCase() || 'U'
+		);
+	});
+
+	const roleMeta = $derived.by(() => {
+		if (auth.isAdmin) return { label: 'Administrator', icon: ShieldCheck };
+		if (auth.isAgent) return { label: 'Petugas Layanan', icon: Headset };
+		return { label: 'Pelanggan', icon: UserRound };
+	});
+
+	const isDirty = $derived.by(() => {
+		if (!profile) return false;
+		return (
+			firstname.trim() !== (profile.firstname ?? '').trim() ||
+			lastname.trim() !== (profile.lastname ?? '').trim() ||
+			email.trim() !== (profile.email ?? '').trim() ||
+			department.trim() !== (profile.department ?? '').trim() ||
+			phone.trim() !== (profile.phone ?? '').trim() ||
+			newPassword.trim().length > 0
+		);
+	});
+
+	function resetForm() {
+		if (!profile) return;
+		firstname = profile.firstname ?? '';
+		lastname = profile.lastname ?? '';
+		email = profile.email ?? '';
+		department = profile.department ?? '';
+		phone = profile.phone ?? '';
+		newPassword = '';
+		errorMessage = null;
+	}
+
+	async function loadProfile(silent = false) {
+		if (!silent) loading = true;
+		errorMessage = null;
+		try {
+			const [me, avList] = await Promise.all([
+				api.get<ZammadUser>('/api/v1/users/me'),
+				api.get<AvatarRecord[]>('/api/v1/users/avatar').catch(() => [])
+			]);
+			profile = me;
+			firstname = me.firstname ?? '';
+			lastname = me.lastname ?? '';
+			email = me.email ?? '';
+			department = me.department ?? '';
+			phone = me.phone ?? '';
+			avatars = Array.isArray(avList) ? avList : [];
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat profil.';
+		} finally {
+			if (!silent) loading = false;
+		}
+	}
+
+	function resizeImageToDataUrl(file: File, maxSize: number): Promise<string> {
+		return new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => {
+				const img = new Image();
+				img.onload = () => {
+					const canvas = document.createElement('canvas');
+					let w = img.width;
+					let h = img.height;
+					if (w > maxSize || h > maxSize) {
+						if (w >= h) {
+							h = Math.round((h * maxSize) / w);
+							w = maxSize;
+						} else {
+							w = Math.round((w * maxSize) / h);
+							w = maxSize;
+						}
+					}
+					canvas.width = w;
+					canvas.height = h;
+					const ctx = canvas.getContext('2d');
+					if (!ctx) return reject(new Error('Canvas context unavailable'));
+					ctx.drawImage(img, 0, 0, w, h);
+					resolve(canvas.toDataURL('image/png'));
+				};
+				img.onerror = () => reject(new Error('File gambar tidak valid'));
+				img.src = String(reader.result);
+			};
+			reader.onerror = () => reject(new Error('Gagal membaca file'));
+			reader.readAsDataURL(file);
+		});
+	}
+
+	async function handleFileChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		uploadingAvatar = true;
+		errorMessage = null;
+		try {
+			const [avatarFull, avatarResize] = await Promise.all([
+				resizeImageToDataUrl(file, 800),
+				resizeImageToDataUrl(file, 200)
+			]);
+
+			await api.post('/api/v1/users/avatar', {
+				avatar_full: avatarFull,
+				avatar_resize: avatarResize
+			});
+
+			await auth.checkSession();
+			await loadProfile(true);
+			showSuccess('Foto profil berhasil diperbarui');
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal mengunggah foto profil.';
+		} finally {
+			uploadingAvatar = false;
+			input.value = '';
+		}
+	}
+
+	async function setDefaultAvatar(id: number) {
+		errorMessage = null;
+		try {
+			await api.post('/api/v1/users/avatar/set', { id });
+			await auth.checkSession();
+			await loadProfile(true);
+			showSuccess('Foto profil utama diperbarui');
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal mengganti foto profil.';
+		}
+	}
+
+	async function deleteAvatar(id: number) {
+		errorMessage = null;
+		try {
+			await api.delete(`/api/v1/users/avatar?id=${id}`);
+			await auth.checkSession();
+			await loadProfile(true);
+			showSuccess('Foto profil dihapus');
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal menghapus foto profil.';
+		}
+	}
+
+	async function handleSaveProfile(event: SubmitEvent) {
+		event.preventDefault();
+		if (!profile) return;
+
+		savingProfile = true;
+		errorMessage = null;
+		try {
+			const parsed = profileUpdateSchema.safeParse({
+				firstname,
+				lastname,
+				email,
+				department,
+				phone,
+				password: newPassword
+			});
+			if (!parsed.success) {
+				errorMessage = parsed.error.issues[0]?.message ?? 'Data profil tidak valid.';
+				savingProfile = false;
+				return;
+			}
+			const payload: Record<string, unknown> = {
+				firstname: parsed.data.firstname,
+				lastname: parsed.data.lastname,
+				email: parsed.data.email,
+				department: parsed.data.department,
+				phone: parsed.data.phone
+			};
+			if (parsed.data.password && parsed.data.password.trim()) {
+				payload.password = parsed.data.password;
+			}
+
+			await api.put('/api/v1/profile', payload);
+			newPassword = '';
+			await auth.checkSession();
+			await loadProfile(true);
+			showSuccess('Perubahan profil berhasil disimpan');
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal menyimpan profil.';
+		} finally {
+			savingProfile = false;
+		}
+	}
+
+	onMount(() => {
+		void loadProfile();
+		return () => {
+			if (successTimer) clearTimeout(successTimer);
+		};
+	});
+</script>
+
+<svelte:head>
+	<title>Profil Saya — {branding.config.app_name}</title>
+</svelte:head>
+
+{#if successMessage}
+	<div
+		transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+		role="status"
+		class="fixed right-6 bottom-14 z-40 flex items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg shadow-emerald-950/5 backdrop-blur-md"
+	>
+		<CheckCircle2 class="size-4 shrink-0 text-emerald-600" />
+		<span>{successMessage}</span>
+		<button
+			type="button"
+			onclick={() => (successMessage = null)}
+			aria-label="Tutup"
+			class="ml-1 rounded p-0.5 text-emerald-700/70 hover:bg-emerald-500/15 hover:text-emerald-900"
+		>
+			<X class="size-3.5" />
+		</button>
+	</div>
+{/if}
+
+<div class="mx-auto max-w-5xl space-y-5">
+	<!-- Page Heading -->
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<div>
+			<h2 class="text-2xl font-bold tracking-tight">Profil Saya</h2>
+			<p class="text-sm text-muted-foreground">
+				Kelola identitas akun, informasi kontak, dan keamanan sesi Anda.
+			</p>
+		</div>
+	</div>
+
+	{#if errorMessage}
+		<div
+			role="alert"
+			class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+		>
+			<AlertCircle class="size-4 shrink-0" />
+			<span>{errorMessage}</span>
+		</div>
+	{/if}
+
+	{#if loading}
+		<div class="rounded-2xl border bg-white p-6">
+			<div class="flex items-center gap-5">
+				<Skeleton class="size-20 rounded-full" />
+				<div class="flex-1 space-y-2.5">
+					<Skeleton class="h-5 w-48" />
+					<Skeleton class="h-4 w-72" />
+				</div>
+				<Skeleton class="h-9 w-36" />
+			</div>
+		</div>
+		<div class="grid gap-5 lg:grid-cols-12">
+			<div class="space-y-4 rounded-2xl border bg-white p-6 lg:col-span-7">
+				<Skeleton class="h-5 w-40" />
+				<div class="grid grid-cols-2 gap-4">
+					<Skeleton class="h-10 w-full" />
+					<Skeleton class="h-10 w-full" />
+				</div>
+				<Skeleton class="h-10 w-full" />
+				<Skeleton class="h-10 w-full" />
+			</div>
+			<div class="space-y-4 rounded-2xl border bg-white p-6 lg:col-span-5">
+				<Skeleton class="h-5 w-40" />
+				<Skeleton class="h-10 w-full" />
+				<Skeleton class="h-20 w-full" />
+			</div>
+		</div>
+	{:else if profile}
+		{@const RoleIcon = roleMeta.icon}
+		<!-- Top Identity Card -->
+		<section class="animate-brisk-fade-up relative overflow-hidden rounded-2xl border bg-white p-6">
+			<!-- Subtle Honeycomb Watermark on Right Edge -->
+			<svg
+				class="pointer-events-none absolute top-0 right-0 h-full w-72 opacity-55"
+				style="mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%); -webkit-mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%);"
+				aria-hidden="true"
+			>
+				<defs>
+					<pattern id="profile-hc" width="44" height="76.2" patternUnits="userSpaceOnUse">
+						<path
+							d="M22 0V12.7L44 25.4V50.8L22 63.5V76.2M0 25.4L22 12.7M0 50.8L22 63.5"
+							fill="none"
+							stroke="#E6E0D4"
+							stroke-width="1"
+						/>
+					</pattern>
+				</defs>
+				<rect width="100%" height="100%" fill="url(#profile-hc)" />
+			</svg>
+
+			<div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+				<div class="flex items-center gap-4">
+					<!-- Clickable Avatar + Camera Badge -->
+					<div class="relative shrink-0">
+						<button
+							type="button"
+							disabled={uploadingAvatar}
+							onclick={() => fileInput?.click()}
+							title="Klik untuk mengganti foto profil"
+							class="group relative flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-muted text-xl font-bold text-primary transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+						>
+							{#if profile.image}
+								<img
+									src="/api/v1/users/image/{profile.image}"
+									alt={displayFullname}
+									class="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+								/>
+							{:else}
+								<span>{initials}</span>
+							{/if}
+						</button>
+						<button
+							type="button"
+							disabled={uploadingAvatar}
+							onclick={() => fileInput?.click()}
+							aria-label="Upload foto profil"
+							class="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full border bg-white text-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
+						>
+							<Camera class="size-3.5" />
+						</button>
+					</div>
+
+					<div class="min-w-0 space-y-1.5">
+						<div class="flex flex-wrap items-center gap-2">
+							<h3 class="truncate text-xl font-bold tracking-tight text-foreground">
+								{displayFullname}
+							</h3>
+							<span
+								class="inline-flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-0.5 text-xs font-medium text-foreground/85"
+							>
+								<RoleIcon class="size-3.5 text-primary" />
+								{roleMeta.label}
+							</span>
+						</div>
+
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+							<span class="inline-flex items-center gap-1.5">
+								<Mail class="size-3.5 text-muted-foreground/80" />
+								{email || '-'}
+							</span>
+							{#if profile.login && profile.login !== email}
+								<span class="inline-flex items-center gap-1">
+									<AtSign class="size-3.5 text-muted-foreground/80" />
+									{profile.login}
+								</span>
+							{/if}
+							{#if department.trim()}
+								<span class="inline-flex items-center gap-1.5">
+									<Building class="size-3.5 text-muted-foreground/80" />
+									{department.trim()}
+								</span>
+							{/if}
+							{#if phone.trim()}
+								<span class="inline-flex items-center gap-1.5">
+									<Phone class="size-3.5 text-muted-foreground/80" />
+									{phone.trim()}
+								</span>
+							{/if}
+						</div>
+					</div>
+				</div>
+
+				<!-- Right Actions & Staff Rating Pill -->
+				<div class="flex flex-wrap items-center gap-2.5">
+					{#if auth.isAgent}
+						<a
+							href="/ratings"
+							class="inline-flex items-center gap-2 rounded-xl border bg-background px-3 py-2 text-xs transition-colors hover:border-primary/40 hover:bg-accent/50"
+						>
+							<Star class="size-4 fill-amber-400 text-amber-500" />
+							<div>
+								<div class="font-bold text-foreground">
+									{Number(profile.average_rating ?? 0).toFixed(1)}
+									<span class="font-normal text-muted-foreground">/ 5.0</span>
+								</div>
+								<div class="text-[11px] text-muted-foreground">
+									{profile.total_ratings ?? 0} ulasan
+								</div>
+							</div>
+							<ArrowUpRight class="size-3.5 text-muted-foreground" />
+						</a>
+					{/if}
+
+					<input
+						bind:this={fileInput}
+						type="file"
+						accept="image/png,image/jpeg,image/webp"
+						onchange={handleFileChange}
+						class="hidden"
+					/>
+
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={uploadingAvatar}
+						onclick={() => fileInput?.click()}
+						class="h-9 bg-white"
+					>
+						<ImagePlus class="mr-2 size-4 text-primary" />
+						{uploadingAvatar ? 'Mengunggah...' : 'Ganti Foto'}
+					</Button>
+				</div>
+			</div>
+
+			{#if avatars.length > 1}
+				<div class="relative z-10 mt-5 flex flex-wrap items-center gap-3 border-t pt-4">
+					<span class="text-xs font-medium text-muted-foreground">Riwayat Avatar:</span>
+					<div class="flex flex-wrap items-center gap-2">
+						{#each avatars as av (av.id)}
+							<div class="group relative">
+								<button
+									type="button"
+									onclick={() => setDefaultAvatar(av.id)}
+									title={av.default ? 'Avatar aktif' : 'Gunakan avatar ini'}
+									class="size-10 overflow-hidden rounded-full border-2 transition-all {av.default
+										? 'border-primary ring-2 ring-primary/20'
+										: 'border-border opacity-75 hover:border-primary/50 hover:opacity-100'}"
+								>
+									<img
+										src="/api/v1/users/image/{av.store_hash}"
+										alt="Avatar"
+										class="size-full object-cover"
+									/>
+								</button>
+								{#if av.deletable && !av.default}
+									<button
+										type="button"
+										onclick={() => deleteAvatar(av.id)}
+										title="Hapus avatar"
+										class="absolute -top-1 -right-1 hidden size-4.5 items-center justify-center rounded-full border bg-white text-muted-foreground shadow-xs hover:text-destructive group-hover:flex"
+									>
+										<Trash2 class="size-2.5" />
+									</button>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
+		</section>
+
+		<!-- Two-Column Profile & Security Form -->
+		<form onsubmit={handleSaveProfile} class="animate-brisk-fade-up grid gap-5 lg:grid-cols-12">
+			<!-- Left (7 cols): Personal & Contact Information -->
+			<section class="space-y-4 rounded-2xl border bg-white p-6 lg:col-span-7">
+				<div class="flex items-center gap-2.5 border-b pb-3.5">
+					<div
+						class="flex size-8 items-center justify-center rounded-lg border border-primary/20 bg-accent text-primary"
+					>
+						<UserCog class="size-4" />
+					</div>
+					<div>
+						<h3 class="text-sm font-semibold text-foreground">Data Pribadi &amp; Kontak</h3>
+						<p class="text-xs text-muted-foreground">
+							Informasi yang ditampilkan kepada rekan tim dan pelanggan pada tiket.
+						</p>
+					</div>
+				</div>
+
+				<div class="grid gap-4 sm:grid-cols-2">
+					<div class="space-y-1.5">
+						<Label for="pf-fn" class="text-xs font-medium">Nama Depan</Label>
+						<div class="relative">
+							<UserRound
+								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="pf-fn"
+								bind:value={firstname}
+								required
+								disabled={savingProfile}
+								class="pl-9"
+							/>
+						</div>
+					</div>
+
+					<div class="space-y-1.5">
+						<Label for="pf-ln" class="text-xs font-medium">Nama Belakang</Label>
+						<div class="relative">
+							<UserRound
+								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input id="pf-ln" bind:value={lastname} disabled={savingProfile} class="pl-9" />
+						</div>
+					</div>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="pf-em" class="text-xs font-medium">Alamat Email</Label>
+					<div class="relative">
+						<Mail
+							class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+						/>
+						<Input
+							id="pf-em"
+							type="email"
+							bind:value={email}
+							required
+							disabled={savingProfile}
+							class="pl-9"
+						/>
+					</div>
+				</div>
+
+				<div class="grid gap-4 sm:grid-cols-2">
+					<div class="space-y-1.5">
+						<Label for="pf-dp" class="text-xs font-medium">Departemen / Unit Kerja</Label>
+						<div class="relative">
+							<Building
+								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="pf-dp"
+								bind:value={department}
+								placeholder="Contoh: Divisi Infrastruktur"
+								disabled={savingProfile}
+								class="pl-9"
+							/>
+						</div>
+					</div>
+
+					<div class="space-y-1.5">
+						<Label for="pf-ph" class="text-xs font-medium">No. Telepon</Label>
+						<div class="relative">
+							<Phone
+								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="pf-ph"
+								type="tel"
+								bind:value={phone}
+								placeholder="Contoh: 0812..."
+								disabled={savingProfile}
+								class="pl-9"
+							/>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- Right (5 cols): Password & Save Panel -->
+			<section class="flex flex-col justify-between space-y-5 rounded-2xl border bg-white p-6 lg:col-span-5">
+				<div class="space-y-4">
+					<div class="flex items-center gap-2.5 border-b pb-3.5">
+						<div
+							class="flex size-8 items-center justify-center rounded-lg border bg-background text-foreground"
+						>
+							<KeyRound class="size-4 text-primary" />
+						</div>
+						<div>
+							<h3 class="text-sm font-semibold text-foreground">Keamanan &amp; Kata Sandi</h3>
+							<p class="text-xs text-muted-foreground">
+								Isi hanya jika Anda ingin mengganti kata sandi.
+							</p>
+						</div>
+					</div>
+
+					<div class="space-y-1.5">
+						<Label for="pf-pw" class="text-xs font-medium">Kata Sandi Baru</Label>
+						<div class="relative">
+							<Lock
+								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="pf-pw"
+								type={showPassword ? 'text' : 'password'}
+								autocomplete="new-password"
+								bind:value={newPassword}
+								placeholder="Biarkan kosong jika tetap"
+								disabled={savingProfile}
+								class="pr-9 pl-9"
+							/>
+							<button
+								type="button"
+								onclick={() => (showPassword = !showPassword)}
+								aria-label={showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+								class="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+							>
+								{#if showPassword}
+									<EyeOff class="size-4" />
+								{:else}
+									<Eye class="size-4" />
+								{/if}
+							</button>
+						</div>
+					</div>
+
+					<div class="space-y-2 rounded-xl border bg-background p-3.5 text-xs text-muted-foreground">
+						<div class="flex items-center gap-2">
+							<ShieldCheck class="size-3.5 shrink-0 text-emerald-600" />
+							<span>Proteksi sesi tunggal (Single-Session) aktif</span>
+						</div>
+						<div class="flex items-center gap-2">
+							<Check
+								class="size-3.5 shrink-0 {newPassword.length >= 8
+									? 'text-emerald-600'
+									: 'text-muted-foreground/60'}"
+							/>
+							<span>Gunakan kombinasi minimal 8 karakter saat mengganti sandi</span>
+						</div>
+					</div>
+				</div>
+
+				<div class="flex items-center justify-end gap-2 border-t pt-4">
+					{#if isDirty}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={resetForm}
+							disabled={savingProfile}
+						>
+							<RotateCcw class="mr-1.5 size-3.5" />
+							Batal
+						</Button>
+					{/if}
+					<Button
+						type="submit"
+						size="sm"
+						disabled={savingProfile || !isDirty}
+						class="min-w-36 font-semibold"
+					>
+						<Save class="mr-2 size-4" />
+						{savingProfile ? 'Menyimpan...' : isDirty ? 'Simpan Perubahan' : 'Tersimpan'}
+					</Button>
+				</div>
+			</section>
+		</form>
+	{/if}
+</div>

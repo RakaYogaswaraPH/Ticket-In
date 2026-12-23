@@ -1,0 +1,268 @@
+<script lang="ts">
+	import { branding } from '#lib/stores/branding.svelte.js';
+	import { onMount } from 'svelte';
+	import { api, ApiError } from '#lib/api/client.js';
+	import { auth } from '#lib/stores/auth.svelte.js';
+	import { formatPriorityLabel } from '#lib/utils.js';
+	import type { ZammadTicket } from '#lib/types/zammad.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
+	import { Plus, Search, RefreshCw, AlertCircle, Ticket } from '@lucide/svelte';
+
+	let tickets = $state<ZammadTicket[]>([]);
+	let loading = $state(true);
+	let errorMessage = $state<string | null>(null);
+	let searchQuery = $state('');
+	let statusFilter = $state<'all' | 'open' | 'new' | 'pending' | 'closed'>('all');
+	let pageNum = $state(1);
+	const perPage = 20;
+
+	async function loadTickets() {
+		loading = true;
+		errorMessage = null;
+		try {
+			const q = searchQuery.trim();
+			if (q) {
+				const res = await api.get<ZammadTicket[] | { assets?: { Ticket?: Record<string, ZammadTicket> } }>(
+					`/api/v1/tickets/search?query=${encodeURIComponent(q)}&expand=true&limit=50`
+				);
+				if (Array.isArray(res)) {
+					tickets = res;
+				} else if (res?.assets?.Ticket) {
+					tickets = Object.values(res.assets.Ticket);
+				} else {
+					tickets = [];
+				}
+			} else {
+				const res = await api.get<ZammadTicket[]>(
+					`/api/v1/tickets?expand=true&page=${pageNum}&per_page=${perPage}`
+				);
+				tickets = Array.isArray(res) ? res : [];
+			}
+		} catch (err) {
+			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat daftar tiket.';
+			tickets = [];
+		} finally {
+			loading = false;
+		}
+	}
+
+	const filteredTickets = $derived.by(() => {
+		const list =
+			statusFilter === 'all'
+				? tickets
+				: tickets.filter((t) => {
+						const st = (t.state ?? '').toLowerCase();
+						if (statusFilter === 'pending') return st.includes('pending');
+						return st === statusFilter;
+					});
+
+		return [...list].sort(
+			(a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+		);
+	});
+
+	function stateBadgeVariant(state?: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+		const st = (state ?? '').toLowerCase();
+		if (st === 'closed') return 'secondary';
+		if (st === 'new') return 'default';
+		if (st.includes('pending')) return 'outline';
+		return 'default';
+	}
+
+	function formatDate(iso: string): string {
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return iso;
+		return d.toLocaleString('id-ID', {
+			day: '2-digit',
+			month: 'short',
+			year: 'numeric',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+	}
+
+	onMount(() => {
+		void loadTickets();
+	});
+</script>
+
+<svelte:head>
+	<title>Daftar Tiket — {branding.config.app_name}</title>
+</svelte:head>
+
+<div class="space-y-6">
+	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+		<div>
+			<h2 class="text-2xl font-bold tracking-tight">Daftar Tiket</h2>
+			<p class="text-sm text-muted-foreground">
+				Kelola dan pantau tiket layanan IT Helpdesk.
+			</p>
+		</div>
+		<div class="flex items-center gap-2">
+			<Button variant="outline" size="sm" onclick={loadTickets} disabled={loading}>
+				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
+				Refresh
+			</Button>
+			{#if !auth.isAgent}
+				<Button href="/tickets/new" size="sm">
+					<Plus class="mr-2 size-4" />
+					Buat Tiket
+				</Button>
+			{/if}
+		</div>
+	</div>
+
+	{#if errorMessage}
+		<div
+			role="alert"
+			class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+		>
+			<AlertCircle class="size-4 shrink-0" />
+			<span>{errorMessage}</span>
+		</div>
+	{/if}
+
+	<!-- Unified Filter + Searchbar + Ticket Table Card -->
+	<Card.Root>
+		<Card.Header class="flex flex-col gap-4 border-b pb-4 md:flex-row md:items-center md:justify-between">
+			<div class="flex flex-wrap gap-1.5">
+				{#each [
+					{ key: 'all', label: 'Semua' },
+					{ key: 'new', label: 'New' },
+					{ key: 'open', label: 'Open' },
+					{ key: 'pending', label: 'Pending' },
+					{ key: 'closed', label: 'Closed' }
+				] as tab (tab.key)}
+					<Button
+						size="sm"
+						variant={statusFilter === tab.key ? 'default' : 'outline'}
+						onclick={() => (statusFilter = tab.key as typeof statusFilter)}
+					>
+						{tab.label}
+					</Button>
+				{/each}
+			</div>
+
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					pageNum = 1;
+					void loadTickets();
+				}}
+				class="flex w-full gap-2 md:w-80"
+			>
+				<Input
+					type="text"
+					bind:value={searchQuery}
+					placeholder="Cari nomor atau judul tiket..."
+				/>
+				<Button type="submit" variant="secondary" size="icon" aria-label="Cari">
+					<Search class="size-4" />
+				</Button>
+			</form>
+		</Card.Header>
+
+		<Card.Content class="pt-4">
+			{#if loading}
+				<div class="space-y-3 py-2">
+					{#each [1, 2, 3, 4, 5] as row (row)}
+						<div class="flex items-center justify-between gap-4 border-b pb-3 last:border-b-0 last:pb-0">
+							<div class="flex-1 space-y-1.5">
+								<Skeleton class="h-4 w-20" />
+								<Skeleton class="h-3.5 w-64" />
+							</div>
+							<Skeleton class="h-6 w-16 rounded-full" />
+							<Skeleton class="hidden h-4 w-20 sm:block" />
+							<Skeleton class="hidden h-4 w-24 md:block" />
+							<Skeleton class="h-4 w-28" />
+						</div>
+					{/each}
+				</div>
+			{:else if filteredTickets.length === 0}
+				<div class="animate-brisk-fade-up flex flex-col items-center justify-center gap-2 py-12 text-center">
+					<Ticket class="size-8 text-muted-foreground" />
+					<p class="text-sm font-medium">Tidak ada tiket ditemukan</p>
+					<p class="text-xs text-muted-foreground">
+						Coba ubah filter status atau kata kunci pencarian.
+					</p>
+				</div>
+			{:else}
+				<div class="animate-brisk-fade-up overflow-x-auto">
+					<table class="w-full text-left text-sm">
+						<thead class="border-b text-xs text-muted-foreground uppercase">
+							<tr>
+								<th class="w-12 py-2 pr-3">No.</th>
+								<th class="py-2 pr-4">Tiket</th>
+								<th class="py-2 pr-4">Status</th>
+								<th class="py-2 pr-4">Prioritas</th>
+								<th class="py-2 pr-4">Group</th>
+								<th class="py-2 pr-4">Customer</th>
+								<th class="py-2 pr-4">Agent</th>
+								<th class="py-2 text-right">Diperbarui</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y">
+							{#each filteredTickets as t, idx (t.id)}
+								<tr class="hover:bg-muted/40">
+									<td class="py-3 pr-3 font-mono text-xs text-muted-foreground">{idx + 1}</td>
+									<td class="py-3 pr-4">
+										<a href="/tickets/{t.id}" class="block hover:underline">
+											<span class="font-semibold text-primary">#{t.number}</span>
+											<span class="block max-w-sm truncate text-foreground">{t.title}</span>
+										</a>
+									</td>
+									<td class="py-3 pr-4">
+										<Badge variant={stateBadgeVariant(t.state)} class="capitalize">
+											{t.state ?? 'open'}
+										</Badge>
+									</td>
+									<td class="py-3 pr-4 text-xs">{formatPriorityLabel(t.priority)}</td>
+									<td class="py-3 pr-4 text-xs">{t.group ?? '-'}</td>
+									<td class="py-3 pr-4 text-xs">{t.customer ?? '-'}</td>
+									<td class="py-3 pr-4 text-xs">{t.owner ?? '-'}</td>
+									<td class="py-3 text-right text-xs text-muted-foreground">
+										{formatDate(t.updated_at)}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+
+				{#if !searchQuery.trim()}
+					<div class="mt-4 flex items-center justify-between border-t pt-4 text-sm">
+						<span class="text-muted-foreground">Halaman {pageNum}</span>
+						<div class="flex gap-2">
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={pageNum <= 1 || loading}
+								onclick={() => {
+									pageNum -= 1;
+									void loadTickets();
+								}}
+							>
+								Sebelumnya
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={tickets.length < perPage || loading}
+								onclick={() => {
+									pageNum += 1;
+									void loadTickets();
+								}}
+							>
+								Berikutnya
+							</Button>
+						</div>
+					</div>
+				{/if}
+			{/if}
+		</Card.Content>
+	</Card.Root>
+</div>

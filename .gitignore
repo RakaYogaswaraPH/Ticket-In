@@ -1,0 +1,60 @@
+# =============================================================================
+# Root .gitignore — Ticket-In / Brisk Headless Zammad Ticketing Platform
+# =============================================================================
+
+# 1. Upstream Official Zammad Docker Compose Repository
+#    Dikelola terpisah (clone resmi dari https://github.com/zammad/zammad-docker-compose.git)
+#    agar update versi Zammad resmi tetap bersih tanpa konflik.
+zammad-docker-compose/
+
+# 2. Environment Variables & Secrets (JANGAN pernah push kredensial)
+.env
+.env.*
+!.env.example
+Zammad-Frontend/.env
+Zammad-Frontend/.env.*
+!Zammad-Frontend/.env.example
+Zammad-Backend/.env
+Zammad-Backend/.env.*
+
+# 3. Frontend Dependencies & Build Artifacts (SvelteKit / Vite / Node)
+node_modules/
+Zammad-Frontend/node_modules/
+Zammad-Frontend/.svelte-kit/
+Zammad-Frontend/build/
+Zammad-Frontend/.output/
+Zammad-Frontend/dist/
+Zammad-Frontend/.vercel/
+Zammad-Frontend/.netlify/
+Zammad-Frontend/vite.config.js.timestamp-*
+Zammad-Frontend/vite.config.ts.timestamp-*
+*.tsbuildinfo
+.npm/
+
+# 4. Backend / Ruby Temporary & Log Files
+log/
+tmp/
+*.log
+*.pid
+*.rbc
+.byebug_history
+
+# 5. Database Dumps, Backups & Archives
+*.dump
+*.sql
+*.sql.gz
+*.sqlite3
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.bak
+
+# 6. Editor, IDE & OS Artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+*.swp
+*.swo
+*~

@@ -1,0 +1,79 @@
+# =============================================================================
+# Custom Docker Compose Override — Brisk IT Helpdesk (Zammad Headless + SvelteKit)
+# =============================================================================
+# Catatan:
+# - File ini adalah salinan template resmi yang ter-track di repository root.
+# - Saat menjalankan `make up` / `make sync-config`, file ini disalin otomatis ke
+#   `zammad-docker-compose/docker-compose.override.yml` (karena folder upstream
+#   meng-ignore `docker-compose.override.yml` di `.gitignore`-nya).
+# - Semua path menggunakan RELATIVE PATH terhadap `zammad-docker-compose/`.
+# =============================================================================
+
+x-custom-backend: &custom-backend
+  volumes:
+    # Controllers (selective per-file mounts)
+    - ../Zammad-Backend/app/controllers/activity_stream_controller.rb:/opt/zammad/app/controllers/activity_stream_controller.rb:z
+    - ../Zammad-Backend/app/controllers/channels_telegram_controller.rb:/opt/zammad/app/controllers/channels_telegram_controller.rb:z
+    - ../Zammad-Backend/app/controllers/custom_profile_controller.rb:/opt/zammad/app/controllers/custom_profile_controller.rb:z
+    - ../Zammad-Backend/app/controllers/permissions_controller.rb:/opt/zammad/app/controllers/permissions_controller.rb:z
+    - ../Zammad-Backend/app/controllers/sla_reports_controller.rb:/opt/zammad/app/controllers/sla_reports_controller.rb:z
+    - ../Zammad-Backend/app/controllers/ticket_open_count_controller.rb:/opt/zammad/app/controllers/ticket_open_count_controller.rb:z
+    - ../Zammad-Backend/app/controllers/ticket_ratings_controller.rb:/opt/zammad/app/controllers/ticket_ratings_controller.rb:z
+
+    # Models & Concerns
+    - ../Zammad-Backend/app/models/ticket_rating.rb:/opt/zammad/app/models/ticket_rating.rb:z
+    - ../Zammad-Backend/app/models/ticket/sets_close_time.rb:/opt/zammad/app/models/ticket/sets_close_time.rb:z
+    - ../Zammad-Backend/app/models/ticket/triggers_rating.rb:/opt/zammad/app/models/ticket/triggers_rating.rb:z
+
+    # Policies
+    - ../Zammad-Backend/app/policies/controllers/permissions_controller_policy.rb:/opt/zammad/app/policies/controllers/permissions_controller_policy.rb:z
+    - ../Zammad-Backend/app/policies/controllers/sla_reports_controller_policy.rb:/opt/zammad/app/policies/controllers/sla_reports_controller_policy.rb:z
+    - ../Zammad-Backend/app/policies/controllers/ticket_open_count_controller_policy.rb:/opt/zammad/app/policies/controllers/ticket_open_count_controller_policy.rb:z
+    - ../Zammad-Backend/app/policies/controllers/ticket_ratings_controller_policy.rb:/opt/zammad/app/policies/controllers/ticket_ratings_controller_policy.rb:z
+
+    # Initializer Hooks & Custom Routes
+    - ../Zammad-Backend/config/initializers/brisk_hooks.rb:/opt/zammad/config/initializers/brisk_hooks.rb:z
+    - ../Zammad-Backend/config/routes/custom_profile.rb:/opt/zammad/config/routes/custom_profile.rb:z
+    - ../Zammad-Backend/config/routes/permissions.rb:/opt/zammad/config/routes/permissions.rb:z
+    - ../Zammad-Backend/config/routes/sla_reports.rb:/opt/zammad/config/routes/sla_reports.rb:z
+    - ../Zammad-Backend/config/routes/ticket_open_count.rb:/opt/zammad/config/routes/ticket_open_count.rb:z
+    - ../Zammad-Backend/config/routes/ticket_ratings.rb:/opt/zammad/config/routes/ticket_ratings.rb:z
+
+    # Custom Migrations (per-file only, never overwrite db/migrate directory)
+    - ../Zammad-Backend/db/migrate/20261019100000_create_ticket_ratings.rb:/opt/zammad/db/migrate/20261019100000_create_ticket_ratings.rb:z
+
+    # Lib Modules & Middleware
+    - ../Zammad-Backend/lib/rack/middleware/secure_context.rb:/opt/zammad/lib/rack/middleware/secure_context.rb:z
+    - ../Zammad-Backend/lib/stats/ticket_escalation.rb:/opt/zammad/lib/stats/ticket_escalation.rb:z
+    - ../Zammad-Backend/lib/stats/ticket_in_process.rb:/opt/zammad/lib/stats/ticket_in_process.rb:z
+    - ../Zammad-Backend/lib/stats/ticket_load_measure.rb:/opt/zammad/lib/stats/ticket_load_measure.rb:z
+    - ../Zammad-Backend/lib/stats/ticket_reopen.rb:/opt/zammad/lib/stats/ticket_reopen.rb:z
+    - ../Zammad-Backend/lib/telegram_rating_handler.rb:/opt/zammad/lib/telegram_rating_handler.rb:z
+    - ../Zammad-Backend/lib/single_session_enforcement.rb:/opt/zammad/lib/single_session_enforcement.rb:z
+
+services:
+  zammad-railsserver:
+    <<: *custom-backend
+  zammad-scheduler:
+    <<: *custom-backend
+  zammad-websocket:
+    <<: *custom-backend
+
+  # Internal Zammad Nginx:
+  # Menggunakan `!override` agar port 8080 bawaan docker-compose.yml TIDAK ikut terbuka ke publik.
+  # Hanya di-bind ke localhost (127.0.0.1:8000) untuk proxy Vite dev & akses darurat admin via SSH tunnel.
+  zammad-nginx:
+    ports: !override
+      - "${ZAMMAD_BACKEND_BIND:-127.0.0.1:8000}:${NGINX_PORT:-8080}"
+
+  # Single Public Entrypoint — Brisk SvelteKit Frontend + Reverse Proxy ke Zammad API/WS
+  zammad-frontend:
+    build:
+      context: ../Zammad-Frontend
+      dockerfile: Dockerfile
+    image: brisk-zammad-frontend:local
+    restart: ${RESTART:-always}
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - zammad-nginx

@@ -2,6 +2,7 @@
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api/client.js';
+	import { toast } from '#lib/stores/toast.svelte.js';
 	import type { ZammadLookupItem } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -16,7 +17,6 @@
 		Plus,
 		Trash2,
 		Save,
-		CheckCircle2,
 		X,
 		Pencil,
 		RotateCcw
@@ -215,7 +215,6 @@
 	let kvData = $state<Record<string, unknown> | null>(null);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 	let search = $state('');
 	let restartingJobs = $state(false);
 
@@ -283,7 +282,6 @@
 		}
 		loading = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const res = await api.get<unknown>(cfg.endpoint);
 			if (cfg.mode === 'kv') {
@@ -418,7 +416,6 @@
 		editTimezone = String(item.timezone ?? 'Asia/Jakarta');
 		editActive = 'active' in item ? Boolean(item.active) : true;
 		errorMessage = null;
-		successMessage = null;
 	}
 
 	async function handleSaveEdit(event: SubmitEvent) {
@@ -427,7 +424,6 @@
 
 		savingEdit = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			if (config.endpoint === '/api/v1/tag_list') {
 				await api.put(`/api/v1/tag_list/${editingItem.id}`, { name: editTitleOrName.trim() });
@@ -447,7 +443,7 @@
 				await api.put(`${config.endpoint}/${editingItem.id}`, payload);
 			}
 			editingItem = null;
-			successMessage = 'Perubahan berhasil disimpan.';
+			toast.success('Perubahan berhasil disimpan.');
 			await loadSection(config);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menyimpan perubahan.';
@@ -458,7 +454,6 @@
 
 	async function saveSetting(setting: Record<string, unknown>) {
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.put(`/api/v1/settings/${setting.id}`, {
 				state_current: {
@@ -468,7 +463,7 @@
 							: setting.state_current
 				}
 			});
-			successMessage = `Pengaturan "${setting.title ?? setting.name}" berhasil disimpan.`;
+			toast.success(`Pengaturan "${setting.title ?? setting.name}" berhasil disimpan.`);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menyimpan pengaturan.';
 		}
@@ -489,8 +484,9 @@
 		try {
 			await api.delete(`${config.endpoint}/${item.id}`);
 			items = items.filter((i) => i.id !== item.id);
-			successMessage =
-				sectionKey === 'sessions' ? 'Sesi pengguna berhasil diputuskan.' : 'Item berhasil dihapus.';
+			toast.success(
+				sectionKey === 'sessions' ? 'Sesi pengguna berhasil diputuskan.' : 'Item berhasil dihapus.'
+			);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menghapus item.';
 		}
@@ -631,7 +627,7 @@
 			}
 
 			showCreate = false;
-			successMessage = 'Data berhasil ditambahkan.';
+			toast.success('Data berhasil ditambahkan.');
 			await loadSection(config);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menambah data.';
@@ -643,10 +639,9 @@
 	async function restartFailedJobs() {
 		restartingJobs = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.post('/api/v1/monitoring/restart_failed_jobs', {});
-			successMessage = 'Background jobs yang gagal berhasil dijalankan ulang.';
+			toast.success('Background jobs yang gagal berhasil dijalankan ulang.');
 			await loadSection(config);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal me-restart failed jobs.';
@@ -754,13 +749,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

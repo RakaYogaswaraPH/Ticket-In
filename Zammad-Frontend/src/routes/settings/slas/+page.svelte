@@ -7,7 +7,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Plus, RefreshCw, AlertCircle, Clock, Trash2, X, Pencil, CheckCircle2 } from '@lucide/svelte';
+	import { Plus, RefreshCw, AlertCircle, Clock, Trash2, X, Pencil } from '@lucide/svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	interface SlaItem {
 		id: number;
@@ -20,7 +21,6 @@
 	let slas = $state<SlaItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	let modalMode = $state<'create' | 'edit' | null>(null);
 	let editingId = $state<number | null>(null);
@@ -66,7 +66,6 @@
 		if (!name.trim()) return;
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload = {
 				name: name.trim(),
@@ -77,10 +76,10 @@
 			};
 			if (modalMode === 'create') {
 				await api.post('/api/v1/slas', payload);
-				successMessage = 'Aturan SLA berhasil ditambahkan.';
+				toast.success('Aturan SLA berhasil ditambahkan.');
 			} else if (modalMode === 'edit' && editingId !== null) {
 				await api.put(`/api/v1/slas/${editingId}`, payload);
-				successMessage = 'Aturan SLA berhasil diperbarui.';
+				toast.success('Aturan SLA berhasil diperbarui.');
 			}
 			modalMode = null;
 			editingId = null;
@@ -96,7 +95,7 @@
 		try {
 			await api.delete(`/api/v1/slas/${id}`);
 			slas = slas.filter((s) => s.id !== id);
-			successMessage = 'Aturan SLA dihapus.';
+			toast.success('Aturan SLA dihapus.');
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menghapus SLA.';
 		}
@@ -139,13 +138,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

@@ -4,6 +4,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
+	import { toast } from '#lib/stores/toast.svelte.js';
 	import type { ZammadRole, ZammadUser } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -18,7 +19,6 @@
 		AlertCircle,
 		X,
 		Pencil,
-		CheckCircle2,
 		Trash2
 	} from '@lucide/svelte';
 
@@ -26,7 +26,6 @@
 	let roles = $state<ZammadRole[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 	let search = $state('');
 	let roleFilter = $state<'all' | 'Admin' | 'Agent' | 'Customer'>('all');
 
@@ -93,7 +92,6 @@
 		event.preventDefault();
 		creating = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const targetRole = roles.find((r) => r.name === formRoleName);
 			await api.post('/api/v1/users', {
@@ -112,7 +110,7 @@
 			formEmail = '';
 			formLogin = '';
 			formPassword = '';
-			successMessage = 'User baru berhasil ditambahkan.';
+			toast.success('User baru berhasil ditambahkan.');
 			await loadData();
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal membuat pengguna baru.';
@@ -131,7 +129,6 @@
 		editRoleIds = [...(u.role_ids ?? [])];
 		editActive = u.active;
 		errorMessage = null;
-		successMessage = null;
 	}
 
 	function toggleEditRole(roleId: number) {
@@ -148,7 +145,6 @@
 
 		savingEdit = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload: Record<string, unknown> = {
 				firstname: editFirstname.trim(),
@@ -164,7 +160,7 @@
 
 			await api.put(`/api/v1/users/${editingUser.id}`, payload);
 			editingUser = null;
-			successMessage = 'Data user berhasil diperbarui.';
+			toast.success('Data user berhasil diperbarui.');
 			await loadData();
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal memperbarui data user.';
@@ -180,10 +176,9 @@
 		if (!deletingUser) return;
 		deleting = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.delete(`/api/v1/admin/users/${deletingUser.id}`);
-			successMessage = `User ${deletingUser.login} berhasil dihapus.`;
+			toast.success(`User ${deletingUser.login} berhasil dihapus.`);
 			deletingUser = null;
 			await loadData();
 		} catch (err) {
@@ -244,13 +239,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

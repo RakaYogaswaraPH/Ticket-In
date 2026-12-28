@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { onMount } from 'svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 	import { api, ApiError } from '#lib/api/client.js';
 	import type { ZammadLookupItem } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -16,7 +17,6 @@
 		Trash2,
 		MessageCircle,
 		X,
-		CheckCircle2,
 		Pencil,
 		Copy,
 		Phone
@@ -64,7 +64,6 @@
 	let groups = $state<ZammadLookupItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	// Modal state
 	let modalMode = $state<'create' | 'edit' | null>(null);
@@ -191,7 +190,6 @@
 
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload: Record<string, unknown> = {
 				group_id: groupId ? Number(groupId) : undefined,
@@ -206,10 +204,10 @@
 
 			if (modalMode === 'create') {
 				await api.post('/api/v1/channels/admin/whatsapp', payload);
-				successMessage = 'Akun WhatsApp Business berhasil dihubungkan.';
+				toast.success('Akun WhatsApp Business berhasil dihubungkan.');
 			} else if (modalMode === 'edit' && editingId !== null) {
 				await api.put(`/api/v1/channels/admin/whatsapp/${editingId}`, payload);
-				successMessage = 'Konfigurasi WhatsApp Business berhasil diperbarui.';
+				toast.success('Konfigurasi WhatsApp Business berhasil diperbarui.');
 			}
 
 			modalMode = null;
@@ -227,12 +225,11 @@
 
 	async function toggleChannel(ch: WhatsappChannel) {
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const action = ch.active ? 'disable' : 'enable';
 			await api.post(`/api/v1/channels/admin/whatsapp/${ch.id}/${action}`);
 			ch.active = !ch.active;
-			successMessage = `Akun WhatsApp ${ch.active ? 'diaktifkan' : 'dinonaktifkan'}.`;
+			toast.success(`Akun WhatsApp ${ch.active ? 'diaktifkan' : 'dinonaktifkan'}.`);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal mengubah status akun.';
 		}
@@ -240,11 +237,10 @@
 
 	async function deleteChannel(ch: WhatsappChannel) {
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.delete(`/api/v1/channels/admin/whatsapp/${ch.id}`);
 			channels = channels.filter((c) => c.id !== ch.id);
-			successMessage = 'Akun WhatsApp Business berhasil dihapus.';
+			toast.success('Akun WhatsApp Business berhasil dihapus.');
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menghapus akun WhatsApp.';
 		}
@@ -262,7 +258,7 @@
 		if (!value || value === '-') return;
 		try {
 			await navigator.clipboard.writeText(value);
-			successMessage = `${label} berhasil disalin ke clipboard.`;
+			toast.success(`${label} berhasil disalin ke clipboard.`);
 		} catch {
 			// Ignore clipboard permission errors
 		}
@@ -305,13 +301,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

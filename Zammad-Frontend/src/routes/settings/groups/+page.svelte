@@ -10,7 +10,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Plus, RefreshCw, AlertCircle, X, Pencil, CheckCircle2 } from '@lucide/svelte';
+	import { Plus, RefreshCw, AlertCircle, X, Pencil } from '@lucide/svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	interface GroupItem {
 		id: number;
@@ -26,7 +27,6 @@
 	let groups = $state<GroupItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	// Create Modal
 	let showCreate = $state(false);
@@ -63,7 +63,6 @@
 		if (!newName.trim()) return;
 		creating = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.post('/api/v1/groups', {
 				name: newName.trim(),
@@ -73,7 +72,7 @@
 			showCreate = false;
 			newName = '';
 			newNote = '';
-			successMessage = 'Group baru berhasil ditambahkan.';
+			toast.success('Group baru berhasil ditambahkan.');
 			await loadGroups();
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal membuat group.';
@@ -92,7 +91,6 @@
 		editNote = g.note ?? '';
 		editActive = g.active;
 		errorMessage = null;
-		successMessage = null;
 	}
 
 	async function handleSaveEdit(event: SubmitEvent) {
@@ -101,7 +99,6 @@
 
 		savingEdit = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.put(`/api/v1/groups/${editingGroup.id}`, {
 				name: editName.trim(),
@@ -113,7 +110,7 @@
 				active: editActive
 			});
 			editingGroup = null;
-			successMessage = 'Data group berhasil diperbarui.';
+			toast.success('Data group berhasil diperbarui.');
 			await loadGroups();
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal memperbarui group.';
@@ -163,13 +160,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

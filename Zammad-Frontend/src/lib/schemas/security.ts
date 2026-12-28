@@ -21,6 +21,22 @@ export const ticketReplySchema = z.object({
 	internal: z.boolean().default(false)
 });
 
+export const PASSWORD_RULES = [
+	{ key: 'length', label: 'Minimal 8 karakter', test: (v: string) => v.length >= 8 },
+	{ key: 'upper', label: 'Minimal 1 huruf besar (A–Z)', test: (v: string) => /[A-Z]/.test(v) },
+	{ key: 'lower', label: 'Minimal 1 huruf kecil (a–z)', test: (v: string) => /[a-z]/.test(v) },
+	{ key: 'number', label: 'Minimal 1 angka (0–9)', test: (v: string) => /\d/.test(v) },
+	{
+		key: 'symbol',
+		label: 'Minimal 1 simbol (!@#$%^&* dll.)',
+		test: (v: string) => /[^A-Za-z0-9\s]/.test(v)
+	}
+] as const;
+
+export function isStrongPassword(value: string): boolean {
+	return PASSWORD_RULES.every((rule) => rule.test(value));
+}
+
 export const profileUpdateSchema = z.object({
 	firstname: z.string().trim().min(1, 'Nama depan wajib diisi.').max(100),
 	lastname: z.string().trim().max(100).default(''),
@@ -28,5 +44,12 @@ export const profileUpdateSchema = z.object({
 	phone: z.string().trim().max(50).default(''),
 	mobile: z.string().trim().max(50).default(''),
 	department: z.string().trim().max(100).default(''),
-	password: z.string().optional().default('')
+	password: z
+		.string()
+		.optional()
+		.default('')
+		.refine((val) => !val || isStrongPassword(val), {
+			message:
+				'Kata sandi harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.'
+		})
 });

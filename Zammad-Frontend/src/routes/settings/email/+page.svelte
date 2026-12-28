@@ -9,7 +9,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Mail, RefreshCw, AlertCircle, CheckCircle2, Plus, Trash2, X, Send } from '@lucide/svelte';
+	import { Mail, RefreshCw, AlertCircle, Plus, Trash2, X, Send } from '@lucide/svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	interface EmailChannelAsset {
 		id: number;
@@ -55,7 +56,6 @@
 	let groups = $state<ZammadLookupItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	// Outbound Notification Modal
 	let showOutboundModal = $state(false);
@@ -121,7 +121,6 @@
 		event.preventDefault();
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload: Record<string, unknown> = {
 				adapter,
@@ -146,7 +145,7 @@
 
 			showOutboundModal = false;
 			smtpPassword = '';
-			successMessage = 'Konfigurasi Email Notification (SMTP) berhasil diverifikasi dan disimpan.';
+			toast.success('Konfigurasi Email Notification (SMTP) berhasil diverifikasi dan disimpan.');
 			await loadData();
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menyimpan konfigurasi SMTP.';
@@ -159,7 +158,6 @@
 		event.preventDefault();
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const res = await api.post<EmailActionResult>('/api/v1/channels_email_verify', {
 				email: accEmail.trim(),
@@ -201,7 +199,7 @@
 			showAccountModal = false;
 			imapPassword = '';
 			outPassword = '';
-			successMessage = 'Akun Email (IMAP/SMTP) berhasil diverifikasi dan dihubungkan.';
+			toast.success('Akun Email (IMAP/SMTP) berhasil diverifikasi dan dihubungkan.');
 			await loadData();
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal memverifikasi akun email.';
@@ -226,7 +224,7 @@
 		try {
 			await api.delete(`/api/v1/channels_email?id=${acc.id}`);
 			accounts = accounts.filter((a) => a.id !== acc.id);
-			successMessage = 'Akun email dihapus.';
+			toast.success('Akun email dihapus.');
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menghapus akun email.';
 		}
@@ -269,13 +267,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

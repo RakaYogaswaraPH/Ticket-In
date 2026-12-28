@@ -3,6 +3,7 @@
 	import { fade } from 'svelte/transition';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { toast } from '#lib/stores/toast.svelte.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -33,6 +34,7 @@
 		temperature: number;
 		allow_customers: boolean;
 		enable_actions?: boolean;
+		api_key?: string;
 		has_api_key: boolean;
 		api_key_masked: string;
 	}
@@ -90,10 +92,28 @@
 	let enableActions = $state(true);
 
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
+	let savedSnapshot = $state<string>('');
 	let testResult = $state<{ ok: boolean; latency?: number; reply?: string; error?: string } | null>(
 		null
 	);
+
+	const currentSnapshot = $derived(
+		JSON.stringify({
+			enabled,
+			enableActions,
+			allowCustomers,
+			provider,
+			baseUrl: baseUrl.trim(),
+			model: model.trim(),
+			apiKey: clearApiKey ? '' : apiKeyInput.trim(),
+			botName: botName.trim(),
+			greeting: greeting.trim(),
+			systemPrompt: systemPrompt.trim(),
+			temperature: Number(temperature.toFixed(1))
+		})
+	);
+
+	const isDirty = $derived(Boolean(savedSnapshot) && currentSnapshot !== savedSnapshot);
 
 	function applyPreset(id: string) {
 		provider = id;
@@ -120,8 +140,23 @@
 			temperature = Number(res.temperature ?? 0.4);
 			allowCustomers = res.allow_customers !== false;
 			enableActions = res.enable_actions !== false;
+			apiKeyInput = res.api_key ?? '';
 			hasApiKey = res.has_api_key;
 			apiKeyMasked = res.api_key_masked || '';
+			clearApiKey = false;
+			savedSnapshot = JSON.stringify({
+				enabled,
+				enableActions,
+				allowCustomers,
+				provider,
+				baseUrl: baseUrl.trim(),
+				model: model.trim(),
+				apiKey: apiKeyInput.trim(),
+				botName: botName.trim(),
+				greeting: greeting.trim(),
+				systemPrompt: systemPrompt.trim(),
+				temperature: Number(temperature.toFixed(1))
+			});
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat konfigurasi AI.';
 		} finally {
@@ -131,12 +166,13 @@
 
 	async function handleSave(event: SubmitEvent) {
 		event.preventDefault();
+		if (!isDirty || saving) return;
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const res = await api.put<{
 				message: string;
+				api_key?: string;
 				has_api_key: boolean;
 				api_key_masked: string;
 			}>('/api/v1/ai_chat/admin/config', {
@@ -155,11 +191,24 @@
 					enable_actions: enableActions
 				}
 			});
+			apiKeyInput = res.api_key ?? (clearApiKey ? '' : apiKeyInput.trim());
 			hasApiKey = res.has_api_key;
 			apiKeyMasked = res.api_key_masked || '';
-			apiKeyInput = '';
 			clearApiKey = false;
-			successMessage = res.message || 'Konfigurasi AI berhasil disimpan.';
+			savedSnapshot = JSON.stringify({
+				enabled,
+				enableActions,
+				allowCustomers,
+				provider,
+				baseUrl: baseUrl.trim(),
+				model: model.trim(),
+				apiKey: apiKeyInput.trim(),
+				botName: botName.trim(),
+				greeting: greeting.trim(),
+				systemPrompt: systemPrompt.trim(),
+				temperature: Number(temperature.toFixed(1))
+			});
+			toast.success(res.message || 'Konfigurasi Asisten AI berhasil disimpan.');
 			if (typeof window !== 'undefined') {
 				window.dispatchEvent(new CustomEvent('brisk:ai-config-updated'));
 			}
@@ -232,17 +281,6 @@
 		>
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div
-			transition:fade={{ duration: 150 }}
-			role="status"
-			class="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
-		>
-			<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 
@@ -379,7 +417,10 @@
 									<Badge variant="secondary" class="font-mono">{apiKeyMasked}</Badge>
 									<button
 										type="button"
-										onclick={() => (clearApiKey = true)}
+										onclick={() => {
+											clearApiKey = true;
+											apiKeyInput = '';
+										}}
 										class="inline-flex items-center gap-1 text-destructive hover:underline"
 									>
 										<Trash2 class="size-3" />
@@ -402,10 +443,11 @@
 								id="ai-api-key"
 								type={showKey ? 'text' : 'password'}
 								bind:value={apiKeyInput}
-								placeholder={hasApiKey && !clearApiKey
-									? 'Biarkan kosong untuk tetap menggunakan API key tersimpan'
-									: 'Tempel API key di sini (opsional untuk endpoint lokal)'}
-								class="pr-10"
+								oninput={() => {
+									if (clearApiKey && apiKeyInput.trim()) clearApiKey = false;
+								}}
+								placeholder="Tempel API key di sini (opsional untuk endpoint lokal)"
+								class="pr-10 font-mono text-xs"
 							/>
 							<button
 								type="button"
@@ -502,9 +544,9 @@
 			</Card.Root>
 
 			<div class="flex justify-end">
-				<Button type="submit" disabled={saving}>
+				<Button type="submit" disabled={saving || !isDirty}>
 					<Save class="mr-2 size-4" />
-					{saving ? 'Menyimpan...' : 'Simpan Konfigurasi AI'}
+					{saving ? 'Menyimpan...' : isDirty ? 'Simpan Konfigurasi AI' : 'Tersimpan'}
 				</Button>
 			</div>
 		</form>

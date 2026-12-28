@@ -9,7 +9,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Plus, RefreshCw, AlertCircle, Trash2, Bot, X, CheckCircle2, Pencil } from '@lucide/svelte';
+	import { Plus, RefreshCw, AlertCircle, Trash2, Bot, X, Pencil } from '@lucide/svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	interface TelegramChannel {
 		id: number;
@@ -39,7 +40,6 @@
 	let groups = $state<ZammadLookupItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	let modalMode = $state<'create' | 'edit' | null>(null);
 	let editingBotId = $state<number | null>(null);
@@ -94,7 +94,6 @@
 
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload: Record<string, unknown> = {
 				group_id: groupId ? Number(groupId) : undefined,
@@ -105,19 +104,21 @@
 
 			if (modalMode === 'create') {
 				const res = await api.post<{ options?: { mode?: string } }>('/api/v1/channels_telegram', payload);
-				successMessage =
+				toast.success(
 					res?.options?.mode === 'polling'
 						? 'Bot Telegram berhasil ditambahkan (mode Polling lokal aktif, tidak perlu domain HTTPS publik).'
-						: 'Bot Telegram berhasil ditambahkan (mode Webhook HTTPS).';
+						: 'Bot Telegram berhasil ditambahkan (mode Webhook HTTPS).'
+				);
 			} else if (modalMode === 'edit' && editingBotId !== null) {
 				const res = await api.put<{ options?: { mode?: string } }>(
 					`/api/v1/channels_telegram/${editingBotId}`,
 					payload
 				);
-				successMessage =
+				toast.success(
 					res?.options?.mode === 'polling'
 						? 'Konfigurasi Bot Telegram diperbarui (mode Polling lokal aktif).'
-						: 'Konfigurasi Bot Telegram berhasil diperbarui.';
+						: 'Konfigurasi Bot Telegram berhasil diperbarui.'
+				);
 			}
 
 			modalMode = null;
@@ -136,14 +137,13 @@
 
 	async function toggleBot(bot: TelegramChannel) {
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const endpoint = bot.active
 				? '/api/v1/channels_telegram_disable'
 				: '/api/v1/channels_telegram_enable';
 			await api.post(endpoint, { id: bot.id });
 			bot.active = !bot.active;
-			successMessage = `Bot ${bot.active ? 'diaktifkan' : 'dinonaktifkan'}.`;
+			toast.success(`Bot ${bot.active ? 'diaktifkan' : 'dinonaktifkan'}.`);
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal mengubah status bot.';
 		}
@@ -151,11 +151,10 @@
 
 	async function deleteBot(bot: TelegramChannel) {
 		errorMessage = null;
-		successMessage = null;
 		try {
 			await api.delete(`/api/v1/channels_telegram?id=${bot.id}`);
 			bots = bots.filter((b) => b.id !== bot.id);
-			successMessage = 'Bot Telegram berhasil dihapus.';
+			toast.success('Bot Telegram berhasil dihapus.');
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menghapus bot.';
 		}
@@ -198,13 +197,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

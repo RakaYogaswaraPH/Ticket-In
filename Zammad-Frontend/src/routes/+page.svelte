@@ -350,7 +350,7 @@
 					</div>
 					<div class="mt-4 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
 						<span>Seluruh tiket tercatat</span>
-						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+						<ArrowUpRight class="size-3.5 text-muted-foreground" />
 					</div>
 				</a>
 
@@ -377,7 +377,7 @@
 							<span class="size-1.5 rounded-full bg-blue-500"></span>
 							Sinkron tiap 30 detik
 						</span>
-						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-500" />
+						<ArrowUpRight class="size-3.5 text-muted-foreground" />
 					</div>
 				</a>
 
@@ -404,7 +404,7 @@
 					</div>
 					<div class="mt-4 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
 						<span>{metrics ? `${metrics.agent_total_reviews} ulasan diterima` : 'Memuat...'}</span>
-						<ArrowUpRight class="size-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-amber-500" />
+						<ArrowUpRight class="size-3.5 text-muted-foreground" />
 					</div>
 				</a>
 			{/if}

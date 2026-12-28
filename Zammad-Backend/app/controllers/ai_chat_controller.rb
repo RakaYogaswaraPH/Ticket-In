@@ -57,6 +57,7 @@ class AIChatController < ApplicationController
       temperature:     cfg['temperature'].to_f,
       allow_customers: cfg['allow_customers'] != false,
       enable_actions:  cfg['enable_actions'] != false,
+      api_key:         raw_key,
       has_api_key:     raw_key.present?,
       api_key_masked:  mask_key(raw_key),
     }, status: :ok
@@ -85,7 +86,7 @@ class AIChatController < ApplicationController
 
     if ActiveModel::Type::Boolean.new.cast(input['clear_api_key'])
       next_cfg['api_key'] = ''
-    elsif input['api_key'].to_s.strip.present?
+    elsif input.key?('api_key')
       next_cfg['api_key'] = input['api_key'].to_s.strip
     end
 
@@ -94,6 +95,7 @@ class AIChatController < ApplicationController
     render json: {
       success:        true,
       message:        'Konfigurasi Asisten AI berhasil disimpan.',
+      api_key:        next_cfg['api_key'],
       has_api_key:    next_cfg['api_key'].present?,
       api_key_masked: mask_key(next_cfg['api_key']),
     }, status: :ok

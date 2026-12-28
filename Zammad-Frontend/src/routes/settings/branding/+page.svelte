@@ -3,6 +3,7 @@
 	import { fade, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
+	import { toast } from '#lib/stores/toast.svelte.js';
 	import {
 		ACCENT_PRESETS,
 		branding,
@@ -44,7 +45,6 @@
 		RotateCcw,
 		Undo2,
 		Check,
-		CheckCircle2,
 		AlertCircle,
 		Trash2,
 		Eye,
@@ -73,8 +73,6 @@
 	let previewTab = $state<'workspace' | 'login' | 'preloader'>('workspace');
 
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
-	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 	let logoFileInput = $state<HTMLInputElement | null>(null);
 	let faviconFileInput = $state<HTMLInputElement | null>(null);
@@ -205,12 +203,8 @@
 	];
 
 	function showSuccess(msg: string) {
-		successMessage = msg;
 		errorMessage = null;
-		if (toastTimer) clearTimeout(toastTimer);
-		toastTimer = setTimeout(() => {
-			successMessage = null;
-		}, 4000);
+		toast.success(msg);
 	}
 
 	function applyDraftPreview() {
@@ -395,7 +389,6 @@
 	});
 
 	onDestroy(() => {
-		if (toastTimer) clearTimeout(toastTimer);
 		if (branding.previewing) {
 			branding.revertPreview();
 		}
@@ -711,16 +704,6 @@
 		>
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div
-			transition:fade={{ duration: 150 }}
-			class="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
-		>
-			<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

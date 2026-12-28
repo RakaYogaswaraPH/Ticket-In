@@ -299,4 +299,19 @@ Rails.application.config.to_prepare do
   end
 
   TelegramLocalPolling.start_poller_if_scheduler!
+
+  # Ensure custom role permission for Pengguna Aktif overview page exists
+  begin
+    if defined?(Permission) && ActiveRecord::Base.connection.table_exists?('permissions')
+      Permission.create_if_not_exists(
+        name:        'users_overview',
+        note:        'Lihat halaman Pengguna aktif, status online/offline, dan tiket berjalan.',
+        preferences: {
+          title: 'Pengguna Aktif'
+        }
+      )
+    end
+  rescue => e
+    Rails.logger.warn("[brisk_hooks] Failed to ensure users_overview permission: #{e.message}")
+  end
 end

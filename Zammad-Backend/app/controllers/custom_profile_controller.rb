@@ -48,7 +48,10 @@ class CustomProfileController < ApplicationController
   }.freeze
 
   SAFE_IMAGE_DATA_URL = /\Adata:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+\/=\s]+\z/
+  SAFE_BANNER_DATA_URL = /\Adata:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+\/=\s]+\z/
   MAX_IMAGE_DATA_LENGTH = 750_000
+  MAX_BANNER_DATA_LENGTH = 1_500_000
+  ALLOWED_BANNER_PRESETS = %w[default ocean sunset emerald violet rose midnight amber].freeze
 
   # PUT /api/v1/profile
   def update
@@ -58,13 +61,82 @@ class CustomProfileController < ApplicationController
     %i[firstname lastname email phone mobile department].each do |field|
       user[field] = permitted[field] if permitted.key?(field)
     end
-    user.password = permitted[:password] if permitted[:password].present?
+
+    if permitted[:password].present?
+      pw = permitted[:password].to_s
+      unless strong_password?(pw)
+        return render json: {
+          error: 'Kata sandi harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.'
+        }, status: :unprocessable_entity
+      end
+
+      user.password = pw
+    end
+
+    if params.key?(:banner)
+      raw_banner = params[:banner].is_a?(ActionController::Parameters) ? params[:banner].to_unsafe_h : (params[:banner] || {})
+      mode = raw_banner['mode'].to_s == 'image' ? 'image' : 'preset'
+      preset = raw_banner['preset'].to_s.strip
+      preset = 'default' unless ALLOWED_BANNER_PRESETS.include?(preset)
+      image = raw_banner['image'].to_s.strip
+
+      if mode == 'image'
+        if image.blank?
+          # Keep existing uploaded banner if no new image was sent
+          existing = serialize_user_banner(user)
+          if existing[:store_id].present?
+            prefs = user.preferences.is_a?(Hash) ? user.preferences.deep_dup : {}
+            prefs['brisk_banner'] = { 'mode' => 'image', 'preset' => preset, 'store_id' => existing[:store_id] }
+            user.preferences = prefs
+          else
+            prefs = user.preferences.is_a?(Hash) ? user.preferences.deep_dup : {}
+            prefs['brisk_banner'] = { 'mode' => 'preset', 'preset' => preset, 'store_id' => nil }
+            user.preferences = prefs
+          end
+        elsif image.length > MAX_BANNER_DATA_LENGTH
+          return render json: { error: 'Ukuran gambar banner melebihi batas maksimal 1 MB.' }, status: :unprocessable_entity
+        elsif !image.match?(SAFE_BANNER_DATA_URL)
+          return render json: { error: 'Format gambar banner tidak didukung. Gunakan PNG, JPG, atau WebP.' }, status: :unprocessable_entity
+        else
+          store_id = save_user_banner_store!(user, image)
+          prefs = user.preferences.is_a?(Hash) ? user.preferences.deep_dup : {}
+          prefs['brisk_banner'] = { 'mode' => 'image', 'preset' => preset, 'store_id' => store_id }
+          user.preferences = prefs
+        end
+      else
+        delete_user_banner_store!(user)
+        prefs = user.preferences.is_a?(Hash) ? user.preferences.deep_dup : {}
+        prefs['brisk_banner'] = { 'mode' => 'preset', 'preset' => preset, 'store_id' => nil }
+        user.preferences = prefs
+      end
+    end
 
     if user.save
-      render json: user.attributes_with_association_names, status: :ok
+      payload = user.attributes_with_association_names
+      payload['banner'] = serialize_user_banner(user)
+      render json: payload, status: :ok
     else
       render json: { error: user.errors.full_messages.join(', ') }, status: :unprocessable_entity
     end
+  end
+
+  # GET /api/v1/user_banner/:id
+  def show_banner
+    target = User.lookup(id: params[:id])
+    return head :not_found if target.blank?
+
+    meta = raw_user_banner_meta(target)
+    store_id = meta['store_id'].to_i
+    return head :not_found if store_id <= 0
+
+    store = find_user_banner_stores(target.id).find_by(id: store_id)
+    return head :not_found if store.blank?
+
+    content_type = store.preferences.is_a?(Hash) ? (store.preferences['Mime-Type'] || store.preferences[:'Mime-Type']) : nil
+    content_type = 'image/webp' if content_type.blank?
+
+    response.headers['Cache-Control'] = 'public, max-age=3600'
+    send_data store.content, type: content_type, disposition: 'inline'
   end
 
   # GET /api/v1/user_hover_card/:id
@@ -84,22 +156,29 @@ class CustomProfileController < ApplicationController
 
     fullname = target.fullname.presence || [target.firstname, target.lastname].compact.join(' ').strip.presence || target.login
 
+    viewer_roles = current_user.roles.pluck(:name)
+    viewer_is_admin = viewer_roles.include?('Admin')
+
     payload = {
       id: target.id,
       fullname: fullname,
-      email: target.email,
       role_name: role_name,
       is_staff: is_staff,
-      department: target.department,
-      phone: target.phone,
-      mobile: target.mobile,
-      image: target.image
+      image: target.image,
+      banner: serialize_user_banner(target)
     }
+
+    if viewer_is_admin
+      payload[:email] = target.email
+      payload[:department] = target.department
+      payload[:phone] = target.phone
+      payload[:mobile] = target.mobile
+    end
 
     if is_staff
       payload[:average_rating] = target.respond_to?(:average_rating) ? target.average_rating.to_f.round(2) : 0.0
       payload[:total_ratings] = target.respond_to?(:total_ratings) ? target.total_ratings.to_i : 0
-    elsif current_user.roles.exists?(name: 'Admin')
+    elsif (viewer_roles & %w[Admin Agent]).any?
       tickets = Ticket.where(customer_id: target.id).order(created_at: :desc)
       payload[:can_view_tickets] = true
       payload[:ticket_count] = tickets.count
@@ -119,6 +198,281 @@ class CustomProfileController < ApplicationController
     render json: payload, status: :ok
   end
 
+  # POST /api/v1/presence/ping
+  def presence_ping
+    touch_user_presence!(current_user.id)
+    render json: {
+      ok: true,
+      server_time: Time.current.iso8601,
+      can_view_users_overview: can_view_users_overview?(current_user)
+    }, status: :ok
+  end
+
+  # GET /api/v1/users_overview
+  def users_overview
+    unless can_view_users_overview?(current_user)
+      raise Exceptions::Forbidden, 'Anda tidak memiliki izin untuk mengakses halaman Pengguna. Minta Admin mengaktifkan hak akses "users_overview" pada Role Anda.'
+    end
+
+    viewer_is_admin = current_user.roles.exists?(name: 'Admin')
+    touch_user_presence!(current_user.id)
+
+    closed_names = %w[closed selesai merged removed]
+    closed_state_ids = Ticket::State.where('LOWER(name) IN (?)', closed_names).pluck(:id)
+    active_tickets_scope = if closed_state_ids.any?
+                             Ticket.where.not(state_id: closed_state_ids)
+                           else
+                             Ticket.all
+                           end
+    active_tickets = active_tickets_scope.includes(:state, :priority, :owner, :customer).order(updated_at: :desc).to_a
+
+    # Map every staff member who OWNS or has REPLIED (article) to each active ticket
+    active_ticket_ids = active_tickets.map(&:id)
+    repliers_by_ticket = Hash.new { |h, k| h[k] = [] }
+    if active_ticket_ids.any?
+      Ticket::Article.where(ticket_id: active_ticket_ids)
+                     .where.not(created_by_id: [nil, 1])
+                     .pluck(:ticket_id, :created_by_id)
+                     .each do |tid, uid|
+        repliers_by_ticket[tid] << uid
+      end
+    end
+
+    users = User.where(active: true).where.not(id: 1).includes(:roles).order(:firstname, :lastname, :login).to_a
+    staff_ids = users.select { |u| (u.roles.map(&:name) & %w[Admin Agent]).any? }.map(&:id).to_set
+
+    tickets_by_staff = Hash.new { |h, k| h[k] = [] }
+    tickets_by_customer = Hash.new { |h, k| h[k] = [] }
+    active_tickets.each do |t|
+      involved_staff = []
+      involved_staff << t.owner_id if t.owner_id.present? && staff_ids.include?(t.owner_id)
+      repliers_by_ticket[t.id].each do |uid|
+        involved_staff << uid if staff_ids.include?(uid)
+      end
+      involved_staff.uniq.each do |uid|
+        tickets_by_staff[uid] << t
+      end
+
+      tickets_by_customer[t.customer_id] << t if t.customer_id.present? && t.customer_id != 1
+    end
+
+    online_count = 0
+    staff_list = []
+    customer_list = []
+
+    users.each do |u|
+      roles = u.roles.map(&:name)
+      is_admin = roles.include?('Admin')
+      is_agent = roles.include?('Agent')
+      is_staff = is_admin || is_agent
+      role_name = if is_admin
+                    'Superadmin'
+                  elsif is_agent
+                    'Agent'
+                  else
+                    'Customer'
+                  end
+      fullname = u.fullname.presence || [u.firstname, u.lastname].compact.join(' ').strip.presence || u.login
+
+      presence = user_presence_info(u)
+      online_count += 1 if presence[:online]
+
+      base = {
+        id: u.id,
+        fullname: fullname,
+        role_name: role_name,
+        is_staff: is_staff,
+        active: u.active,
+        image: u.image,
+        department: viewer_is_admin ? u.department : nil,
+        online: presence[:online],
+        last_seen: presence[:last_seen],
+        last_login: u.last_login,
+        banner: serialize_user_banner(u)
+      }
+      base[:email] = u.email if viewer_is_admin
+
+      if is_staff
+        assigned = tickets_by_staff[u.id]
+        staff_list << base.merge(
+          average_rating: u.respond_to?(:average_rating) ? u.average_rating.to_f.round(2) : 0.0,
+          total_ratings: u.respond_to?(:total_ratings) ? u.total_ratings.to_i : 0,
+          active_ticket_count: assigned.size,
+          active_tickets: assigned.first(20).map do |t|
+            {
+              id: t.id,
+              number: t.number,
+              title: t.title,
+              state: t.state&.name,
+              priority: t.priority&.name,
+              customer_name: t.customer ? (t.customer.fullname.presence || t.customer.login) : nil,
+              updated_at: t.updated_at
+            }
+          end
+        )
+      else
+        submitted = tickets_by_customer[u.id]
+        customer_list << base.merge(
+          active_ticket_count: submitted.size,
+          active_tickets: submitted.first(20).map do |t|
+            {
+              id: t.id,
+              number: t.number,
+              title: t.title,
+              state: t.state&.name,
+              priority: t.priority&.name,
+              owner_name: (t.owner && t.owner_id != 1) ? (t.owner.fullname.presence || t.owner.login) : nil,
+              updated_at: t.updated_at
+            }
+          end
+        )
+      end
+    end
+
+    # Sort online users first, then active tickets desc, then name
+    sorter = ->(u) { [u[:online] ? 0 : 1, -u[:active_ticket_count], u[:fullname].to_s.downcase] }
+    staff_list.sort_by!(&sorter)
+    customer_list.sort_by!(&sorter)
+
+    render json: {
+      server_time: Time.current.iso8601,
+      summary: {
+        total_active_users: staff_list.size + customer_list.size,
+        online_users: online_count,
+        total_staff: staff_list.size,
+        busy_staff: staff_list.count { |u| u[:active_ticket_count] > 0 },
+        total_customers: customer_list.size,
+        customers_with_active_tickets: customer_list.count { |u| u[:active_ticket_count] > 0 },
+        total_active_tickets: active_tickets.size
+      },
+      staff: staff_list,
+      customers: customer_list
+    }, status: :ok
+  end
+
+  # GET /api/v1/user_profile/:id
+  def profile_detail
+    target = User.lookup(id: params[:id])
+    return render json: { error: 'Pengguna tidak ditemukan.' }, status: :not_found if target.blank?
+
+    viewer_roles = current_user.roles.pluck(:name)
+    viewer_is_admin = viewer_roles.include?('Admin')
+    viewer_is_agent = viewer_roles.include?('Agent')
+    is_self = current_user.id == target.id
+
+    target_roles = target.roles.pluck(:name)
+    target_is_admin = target_roles.include?('Admin')
+    target_is_agent = target_roles.include?('Agent')
+    target_is_staff = target_is_admin || target_is_agent
+
+    role_name = if target_is_admin
+                  'Superadmin'
+                elsif target_is_agent
+                  'Agent'
+                else
+                  target_roles.first || 'Customer'
+                end
+
+    fullname = target.fullname.presence || [target.firstname, target.lastname].compact.join(' ').strip.presence || target.login
+
+    payload = {
+      id: target.id,
+      fullname: fullname,
+      firstname: target.firstname,
+      lastname: target.lastname,
+      role_name: role_name,
+      is_staff: target_is_staff,
+      is_self: is_self,
+      viewer_is_admin: viewer_is_admin,
+      viewer_is_agent: viewer_is_agent,
+      image: target.image,
+      banner: serialize_user_banner(target)
+    }
+
+    if viewer_is_admin
+      payload[:email] = target.email
+      payload[:department] = target.department
+      payload[:organization] = target.organization&.name
+      payload[:phone] = target.phone
+      payload[:mobile] = target.mobile
+      payload[:created_at] = target.created_at
+      payload[:login] = target.login
+      payload[:active] = target.active
+      payload[:address] = target.address
+      payload[:note] = target.note
+      payload[:last_login] = target.last_login
+      payload[:roles] = target_roles
+      payload[:groups] = target.groups.pluck(:name).sort
+    end
+
+    if target_is_staff
+      can_see_ticket_details = viewer_is_admin || is_self
+      reviews = []
+
+      if defined?(TicketRating)
+        records = TicketRating.where(agent_id: target.id).order(created_at: :desc).limit(50)
+        tickets_by_id = can_see_ticket_details ? Ticket.where(id: records.map(&:ticket_id).uniq).index_by(&:id) : {}
+        customers_by_id = can_see_ticket_details ? User.where(id: records.map(&:customer_id).uniq).index_by(&:id) : {}
+
+        reviews = records.map do |r|
+          entry = {
+            id: r.id,
+            rating: r.rating,
+            comment: r.comment,
+            created_at: r.created_at
+          }
+          if can_see_ticket_details
+            ticket = tickets_by_id[r.ticket_id]
+            customer = customers_by_id[r.customer_id]
+            entry[:ticket_id] = r.ticket_id
+            entry[:ticket_number] = ticket&.number
+            entry[:ticket_title] = ticket&.title
+            entry[:customer_id] = r.customer_id
+            entry[:customer_name] = customer ? (customer.fullname.presence || [customer.firstname, customer.lastname].compact.join(' ').strip.presence || customer.login) : nil
+          end
+          entry
+        end
+      end
+
+      payload[:ratings] = {
+        average: target.respond_to?(:average_rating) ? target.average_rating.to_f.round(2) : 0.0,
+        total: target.respond_to?(:total_ratings) ? target.total_ratings.to_i : 0,
+        can_see_ticket_details: can_see_ticket_details,
+        reviews: reviews
+      }
+
+      if viewer_is_admin
+        closed_state_ids = Ticket::State.where(name: %w[closed selesai]).pluck(:id)
+        handled_scope = Ticket.where(owner_id: target.id)
+        payload[:staff_stats] = {
+          handled_tickets_count: handled_scope.count,
+          closed_tickets_count: closed_state_ids.any? ? handled_scope.where(state_id: closed_state_ids).count : 0
+        }
+      end
+    elsif viewer_is_admin || viewer_is_agent || is_self
+      tickets = Ticket.where(customer_id: target.id).order(created_at: :desc)
+      payload[:can_view_tickets] = true
+      payload[:ticket_count] = tickets.count
+      payload[:tickets] = tickets.limit(50).map do |t|
+        {
+          id: t.id,
+          number: t.number,
+          title: t.title,
+          state: t.state&.name,
+          priority: t.priority&.name,
+          group: t.group&.name,
+          created_at: t.created_at,
+          updated_at: t.updated_at
+        }
+      end
+    else
+      payload[:can_view_tickets] = false
+      payload[:tickets] = []
+    end
+
+    render json: payload, status: :ok
+  end
+
   # GET /api/v1/ticket_users/:ticket_id
   def ticket_users
     ticket = Ticket.lookup(id: params[:ticket_id])
@@ -129,18 +483,20 @@ class CustomProfileController < ApplicationController
     user_ids = ([ticket.customer_id, ticket.owner_id] + ticket.articles.pluck(:created_by_id)).compact.uniq
     users = User.where(id: user_ids)
 
+    viewer_is_admin = current_user.roles.exists?(name: 'Admin')
     response.headers['Cache-Control'] = 'no-store'
     result = {}
     users.each do |u|
-      result[u.id.to_s] = {
+      entry = {
         id:        u.id,
         firstname: u.firstname,
         lastname:  u.lastname,
         fullname:  u.fullname.presence || [u.firstname, u.lastname].compact.join(' ').strip.presence || u.login,
-        email:     u.email,
         image:     u.image,
         role_ids:  u.role_ids
       }
+      entry[:email] = u.email if viewer_is_admin
+      result[u.id.to_s] = entry
     end
 
     render json: result, status: :ok
@@ -275,6 +631,100 @@ class CustomProfileController < ApplicationController
   end
 
   private
+
+  def can_view_users_overview?(user)
+    return false if user.blank?
+
+    user.roles.exists?(name: 'Admin') ||
+      user.permissions?('users_overview') ||
+      user.permissions?('admin.user')
+  rescue
+    false
+  end
+
+  def touch_user_presence!(user_id)
+    now = Time.current
+    Rails.cache.write("brisk:presence:online:#{user_id}", now.iso8601, expires_in: 90.seconds)
+    Rails.cache.write("brisk:presence:last_seen:#{user_id}", now.iso8601, expires_in: 30.days)
+  end
+
+  def user_presence_info(user)
+    online_raw = Rails.cache.read("brisk:presence:online:#{user.id}")
+    last_seen_raw = Rails.cache.read("brisk:presence:last_seen:#{user.id}")
+
+    online = online_raw.present?
+    candidates = []
+    candidates << Time.zone.parse(last_seen_raw.to_s) if last_seen_raw.present?
+    candidates << user.last_login if user.last_login.present?
+
+    last_seen = candidates.compact.max
+    { online: online, last_seen: last_seen&.iso8601 }
+  rescue => e
+    Rails.logger.warn("Presence lookup failed for user #{user.id}: #{e.message}")
+    { online: false, last_seen: user.last_login&.iso8601 }
+  end
+
+  def strong_password?(pw)
+    pw.length >= 8 &&
+      pw.match?(/[A-Z]/) &&
+      pw.match?(/[a-z]/) &&
+      pw.match?(/\d/) &&
+      pw.match?(/[^A-Za-z0-9\s]/)
+  end
+
+  def raw_user_banner_meta(user)
+    raw = user.preferences.is_a?(Hash) ? (user.preferences['brisk_banner'] || user.preferences[:brisk_banner]) : nil
+    raw = raw.stringify_keys if raw.is_a?(Hash)
+    raw.is_a?(Hash) ? raw : {}
+  end
+
+  def save_user_banner_store!(user, data_url)
+    match = data_url.match(/\Adata:(image\/(?:png|jpeg|jpg|webp));base64,(.+)\z/m)
+    raise 'Format gambar banner tidak valid.' unless match
+
+    mime = match[1] == 'image/jpg' ? 'image/jpeg' : match[1]
+    ext = case mime
+          when 'image/png' then 'png'
+          when 'image/jpeg' then 'jpg'
+          else 'webp'
+          end
+    binary = Base64.decode64(match[2].gsub(/\s+/, ''))
+    raise 'Ukuran gambar banner melebihi batas maksimal 1 MB.' if binary.bytesize > 1_100_000
+
+    delete_user_banner_store!(user)
+
+    store = Store.create!(
+      object:        'UserBanner',
+      o_id:          user.id,
+      data:          binary,
+      filename:      "banner_#{user.id}.#{ext}",
+      preferences:   { 'Mime-Type' => mime },
+      created_by_id: current_user.id
+    )
+    store.id
+  end
+
+  def find_user_banner_stores(user_id)
+    obj = Store::Object.find_by(name: 'UserBanner')
+    return Store.none if obj.blank?
+
+    Store.where(store_object_id: obj.id, o_id: user_id)
+  end
+
+  def delete_user_banner_store!(user)
+    find_user_banner_stores(user.id).find_each(&:destroy!)
+  rescue => e
+    Rails.logger.warn("Failed to remove old user banner store for user #{user.id}: #{e.message}")
+  end
+
+  def serialize_user_banner(user)
+    saved = raw_user_banner_meta(user)
+    store_id = saved['store_id'].to_i
+    mode = saved['mode'] == 'image' && store_id > 0 ? 'image' : 'preset'
+    preset = ALLOWED_BANNER_PRESETS.include?(saved['preset']) ? saved['preset'] : 'default'
+    image_url = mode == 'image' ? "/api/v1/user_banner/#{user.id}?v=#{store_id}" : ''
+    { mode: mode, preset: preset, image: image_url, store_id: (mode == 'image' ? store_id : nil) }
+  end
 
   def ensure_branding_admin!
     return if current_user&.permissions?('admin.branding') || current_user&.permissions?('admin')

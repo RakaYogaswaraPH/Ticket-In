@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { api } from '#lib/api/client.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { fly } from 'svelte/transition';
@@ -11,6 +12,7 @@
 	import { notifications } from '#lib/stores/notifications.svelte.js';
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
 	import NotificationToaster from '#lib/components/layout/NotificationToaster.svelte';
+	import SuccessToastHost from '#lib/components/layout/SuccessToastHost.svelte';
 	import ThemeToggle from '#lib/components/layout/ThemeToggle.svelte';
 	import AiChatWidget from '#lib/components/ai/AiChatWidget.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -22,6 +24,7 @@
 		Clock,
 		Star,
 		Activity,
+		Users,
 		Settings,
 		User,
 		LogOut,
@@ -66,11 +69,13 @@
 		{ label: 'Tiket', href: '/tickets', icon: Ticket },
 		{ label: 'Waktu Pelayanan', href: '/sla-reports', icon: Clock, roles: ['admin', 'agent'] },
 		{ label: 'Rating Agen', href: '/ratings', icon: Star },
+		{ label: 'Pengguna', href: '/users', icon: Users, roles: ['admin', 'agent'] },
 		{ label: 'Log Aktivitas', href: '/activity-logs', icon: Activity, roles: ['admin', 'agent'] }
 	];
 
 	const visibleNavItems = $derived(
 		navItems.filter((item) => {
+			if (item.href === '/users') return auth.canViewUsersOverview;
 			if (!item.roles) return true;
 			return auth.roles.some((r) => item.roles?.includes(r));
 		})
@@ -109,6 +114,29 @@
 
 	onMount(() => {
 		notifications.startPolling();
+		const pingPresence = () => {
+			if (!auth.isAuthenticated) return;
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			void api
+				.post<{ can_view_users_overview?: boolean }>('/api/v1/presence/ping', {})
+				.then((res) => {
+					if (typeof res?.can_view_users_overview === 'boolean') {
+						auth.usersOverviewPerm = res.can_view_users_overview;
+					}
+				})
+				.catch(() => {});
+		};
+		pingPresence();
+		const presenceInterval = window.setInterval(pingPresence, 30_000);
+		const handleVis = () => {
+			if (document.visibilityState === 'visible') pingPresence();
+		};
+		document.addEventListener('visibilitychange', handleVis);
+
+		return () => {
+			window.clearInterval(presenceInterval);
+			document.removeEventListener('visibilitychange', handleVis);
+		};
 	});
 
 	onDestroy(() => {
@@ -344,4 +372,5 @@
 </div>
 
 <NotificationToaster />
+<SuccessToastHost />
 <AiChatWidget />

@@ -34,6 +34,7 @@ function resolveRoles(user: ZammadUser | null, roleMap: Record<string, ZammadRol
 class AuthState {
 	user = $state<ZammadUser | null>(null);
 	roles = $state<UserRole[]>([]);
+	usersOverviewPerm = $state(false);
 	loading = $state(false);
 	initialized = $state(false);
 	error = $state<string | null>(null);
@@ -57,6 +58,7 @@ class AuthState {
 						clearCsrfToken();
 						this.user = null;
 						this.roles = [];
+						this.usersOverviewPerm = false;
 						this.error = null;
 					}
 				};
@@ -92,6 +94,7 @@ class AuthState {
 	isAdmin = $derived(this.roles.includes('admin'));
 	isAgent = $derived(this.roles.includes('agent') || this.roles.includes('admin'));
 	isCustomer = $derived(this.roles.includes('customer') && !this.isAgent);
+	canViewUsersOverview = $derived(this.isAdmin || this.usersOverviewPerm);
 
 	primaryRole = $derived.by<UserRole | null>(() => {
 		if (this.isAdmin) return 'admin';

@@ -11,7 +11,7 @@
 	import LoginBackdrop from '#lib/components/brand/LoginBackdrop.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff } from '@lucide/svelte';
+	import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2 } from '@lucide/svelte';
 
 	let username = $state('');
 	let password = $state('');
@@ -250,7 +250,7 @@
 								<CheckCircle2 class="mr-2 size-4" />
 								<span>Berhasil masuk...</span>
 							{:else if auth.loading}
-								<span class="brisk-btn-hex mr-2"></span>
+								<Loader2 class="mr-2 size-4 animate-spin" />
 								<span>Memverifikasi...</span>
 							{:else}
 								<span>Masuk</span>
@@ -435,7 +435,7 @@
 								<CheckCircle2 class="mr-2 size-4" />
 								<span>Berhasil masuk...</span>
 							{:else if auth.loading}
-								<span class="brisk-btn-hex mr-2"></span>
+								<Loader2 class="mr-2 size-4 animate-spin" />
 								<span>Memverifikasi...</span>
 							{:else}
 								<span>Masuk</span>
@@ -467,22 +467,4 @@
 		caret-color: #faf9f6;
 	}
 
-	.brisk-btn-hex {
-		display: inline-block;
-		width: 0.9rem;
-		height: 0.9rem;
-		border: 2px solid currentColor;
-		border-right-color: transparent;
-		border-radius: 3px;
-		animation: hex-spin 0.75s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-	}
-
-	@keyframes hex-spin {
-		0% {
-			transform: rotate(0deg);
-		}
-		100% {
-			transform: rotate(360deg);
-		}
-	}
 </style>

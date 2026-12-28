@@ -1,11 +1,23 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { onMount } from 'svelte';
-	import { fly } from 'svelte/transition';
+	import { fade, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { profileUpdateSchema } from '#lib/schemas/security.js';
+	import { toast } from '#lib/stores/toast.svelte.js';
+	import { PASSWORD_RULES, profileUpdateSchema } from '#lib/schemas/security.js';
+	import {
+		BANNER_PRESETS,
+		DEFAULT_PROFILE_BANNER,
+		getBannerBackgroundStyle,
+		isBannerDark,
+		MAX_BANNER_UPLOAD_BYTES,
+		normalizeBanner,
+		type ProfileBanner
+	} from '#lib/utils/profile-banner.js';
+	import BannerCropModal from '#lib/components/profile/BannerCropModal.svelte';
+	import { clearHoverCardCache } from '#lib/components/UserAvatarHoverCard.svelte';
 	import type { ZammadUser } from '#lib/types/zammad.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -18,7 +30,6 @@
 		Building,
 		Camera,
 		Check,
-		CheckCircle2,
 		Eye,
 		EyeOff,
 		Headset,
@@ -26,6 +37,7 @@
 		KeyRound,
 		Lock,
 		Mail,
+		Palette,
 		Phone,
 		RotateCcw,
 		Save,
@@ -33,8 +45,7 @@
 		Star,
 		Trash2,
 		UserCog,
-		UserRound,
-		X
+		UserRound
 	} from '@lucide/svelte';
 
 	interface AvatarRecord {
@@ -49,11 +60,12 @@
 	let loading = $state(true);
 	let savingProfile = $state(false);
 	let uploadingAvatar = $state(false);
+	let compressingBanner = $state(false);
+	let cropModalSrc = $state<string | null>(null);
 	let showPassword = $state(false);
+	let showBannerPicker = $state(false);
 
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
-	let successTimer: ReturnType<typeof setTimeout> | null = null;
 
 	let firstname = $state('');
 	let lastname = $state('');
@@ -61,16 +73,14 @@
 	let department = $state('');
 	let phone = $state('');
 	let newPassword = $state('');
+	let banner = $state<ProfileBanner>({ ...DEFAULT_PROFILE_BANNER });
+	let savedBanner = $state<ProfileBanner>({ ...DEFAULT_PROFILE_BANNER });
 
 	let fileInput: HTMLInputElement | undefined = $state();
+	let bannerFileInput: HTMLInputElement | undefined = $state();
 
 	function showSuccess(msg: string) {
-		if (successTimer) clearTimeout(successTimer);
-		successMessage = msg;
-		successTimer = setTimeout(() => {
-			successMessage = null;
-			successTimer = null;
-		}, 3200);
+		toast.success(msg);
 	}
 
 	const displayFullname = $derived.by(() => {
@@ -96,6 +106,15 @@
 		return { label: 'Pelanggan', icon: UserRound };
 	});
 
+	const bannerDark = $derived(isBannerDark(banner));
+	const bannerStyle = $derived(getBannerBackgroundStyle(banner));
+
+	const bannerDirty = $derived(
+		banner.mode !== savedBanner.mode ||
+			banner.preset !== savedBanner.preset ||
+			banner.image !== savedBanner.image
+	);
+
 	const isDirty = $derived.by(() => {
 		if (!profile) return false;
 		return (
@@ -104,7 +123,8 @@
 			email.trim() !== (profile.email ?? '').trim() ||
 			department.trim() !== (profile.department ?? '').trim() ||
 			phone.trim() !== (profile.phone ?? '').trim() ||
-			newPassword.trim().length > 0
+			newPassword.trim().length > 0 ||
+			bannerDirty
 		);
 	});
 
@@ -116,6 +136,7 @@
 		department = profile.department ?? '';
 		phone = profile.phone ?? '';
 		newPassword = '';
+		banner = { ...savedBanner };
 		errorMessage = null;
 	}
 
@@ -134,11 +155,64 @@
 			department = me.department ?? '';
 			phone = me.phone ?? '';
 			avatars = Array.isArray(avList) ? avList : [];
+
+			try {
+				const detail = await api.get<{ banner?: Partial<ProfileBanner> }>(
+					`/api/v1/user_profile/${me.id}`
+				);
+				const nextBanner = normalizeBanner(detail?.banner);
+				savedBanner = nextBanner;
+				banner = { ...nextBanner };
+			} catch {
+				// Keep current banner if lookup fails
+			}
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat profil.';
 		} finally {
 			if (!silent) loading = false;
 		}
+	}
+
+	function handleBannerFileChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		errorMessage = null;
+		if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+			errorMessage = 'Format gambar harus PNG, JPG, atau WebP.';
+			input.value = '';
+			return;
+		}
+		if (file.size > MAX_BANNER_UPLOAD_BYTES) {
+			errorMessage = 'Ukuran gambar banner maksimal 1 MB.';
+			input.value = '';
+			return;
+		}
+
+		compressingBanner = true;
+		const reader = new FileReader();
+		reader.onerror = () => {
+			errorMessage = 'Gagal membaca file gambar.';
+			compressingBanner = false;
+		};
+		reader.onload = () => {
+			cropModalSrc = String(reader.result);
+			compressingBanner = false;
+		};
+		reader.readAsDataURL(file);
+		input.value = '';
+	}
+
+	function handleCropApply(croppedDataUrl: string) {
+		banner = { mode: 'image', preset: banner.preset, image: croppedDataUrl };
+		cropModalSrc = null;
+		errorMessage = null;
+	}
+
+	function selectBannerPreset(presetKey: (typeof BANNER_PRESETS)[number]['key']) {
+		banner = { mode: 'preset', preset: presetKey, image: '' };
+		errorMessage = null;
 	}
 
 	function resizeImageToDataUrl(file: File, maxSize: number): Promise<string> {
@@ -252,14 +326,27 @@
 				lastname: parsed.data.lastname,
 				email: parsed.data.email,
 				department: parsed.data.department,
-				phone: parsed.data.phone
+				phone: parsed.data.phone,
+				banner: {
+					mode: banner.mode,
+					preset: banner.preset,
+					image: banner.mode === 'image' && banner.image.startsWith('data:') ? banner.image : ''
+				}
 			};
 			if (parsed.data.password && parsed.data.password.trim()) {
 				payload.password = parsed.data.password;
 			}
 
-			await api.put('/api/v1/profile', payload);
+			const updated = await api.put<{ banner?: Partial<ProfileBanner> }>('/api/v1/profile', payload);
 			newPassword = '';
+			if (updated?.banner) {
+				const nextBanner = normalizeBanner(updated.banner);
+				savedBanner = nextBanner;
+				banner = { ...nextBanner };
+			} else {
+				savedBanner = { ...banner };
+			}
+			clearHoverCardCache(profile.id);
 			await auth.checkSession();
 			await loadProfile(true);
 			showSuccess('Perubahan profil berhasil disimpan');
@@ -272,34 +359,12 @@
 
 	onMount(() => {
 		void loadProfile();
-		return () => {
-			if (successTimer) clearTimeout(successTimer);
-		};
 	});
 </script>
 
 <svelte:head>
 	<title>Profil Saya — {branding.config.app_name}</title>
 </svelte:head>
-
-{#if successMessage}
-	<div
-		transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
-		role="status"
-		class="fixed right-6 bottom-14 z-40 flex items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-4 py-2.5 text-sm font-medium text-emerald-800 shadow-lg shadow-emerald-950/5 backdrop-blur-md dark:bg-emerald-950/90 dark:text-emerald-200"
-	>
-		<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-		<span>{successMessage}</span>
-		<button
-			type="button"
-			onclick={() => (successMessage = null)}
-			aria-label="Tutup"
-			class="ml-1 rounded p-0.5 text-emerald-700/70 hover:bg-emerald-500/15 hover:text-emerald-900 dark:text-emerald-300/70"
-		>
-			<X class="size-3.5" />
-		</button>
-	</div>
-{/if}
 
 <div class="mx-auto max-w-5xl space-y-5">
 	<!-- Page Heading -->
@@ -351,177 +416,313 @@
 		</div>
 	{:else if profile}
 		{@const RoleIcon = roleMeta.icon}
-		<!-- Top Identity Card -->
-		<section class="animate-brisk-fade-up relative overflow-hidden rounded-2xl border bg-card p-6">
-			<!-- Subtle Honeycomb Watermark on Right Edge -->
-			<svg
-				class="pointer-events-none absolute top-0 right-0 h-full w-72 opacity-55 dark:opacity-20"
-				style="mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%); -webkit-mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%);"
-				aria-hidden="true"
-			>
-				<defs>
-					<pattern id="profile-hc" width="44" height="76.2" patternUnits="userSpaceOnUse">
-						<path
-							d="M22 0V12.7L44 25.4V50.8L22 63.5V76.2M0 25.4L22 12.7M0 50.8L22 63.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1"
-						/>
-					</pattern>
-				</defs>
-				<rect width="100%" height="100%" fill="url(#profile-hc)" class="text-border" />
-			</svg>
+		<!-- Top Identity Card (Full-Card Banner) -->
+		<section
+			class="animate-brisk-fade-up relative overflow-hidden rounded-2xl border bg-card"
+			style={bannerStyle}
+		>
+			{#if banner.mode === 'preset' && banner.preset === 'default'}
+				<svg
+					class="pointer-events-none absolute top-0 right-0 h-full w-72 opacity-60 dark:opacity-25"
+					style="mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%); -webkit-mask-image: radial-gradient(circle at 100% 35%, black 0%, transparent 72%);"
+					aria-hidden="true"
+				>
+					<defs>
+						<pattern id="profile-hc" width="44" height="76.2" patternUnits="userSpaceOnUse">
+							<path
+								d="M22 0V12.7L44 25.4V50.8L22 63.5V76.2M0 25.4L22 12.7M0 50.8L22 63.5"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1"
+							/>
+						</pattern>
+					</defs>
+					<rect width="100%" height="100%" fill="url(#profile-hc)" class="text-border" />
+				</svg>
+			{:else if bannerDark}
+				<div
+					class="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/35"
+					aria-hidden="true"
+				></div>
+			{/if}
 
-			<div class="relative z-10 flex flex-col gap-5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
-				<div class="flex min-w-0 items-center gap-4">
-					<!-- Clickable Avatar + Camera Badge -->
-					<div class="relative shrink-0">
-						<button
-							type="button"
-							disabled={uploadingAvatar}
-							onclick={() => fileInput?.click()}
-							title="Klik untuk mengganti foto profil"
-							class="group relative flex size-20 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-muted text-xl font-bold text-primary transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-						>
-							{#if profile.image}
-								<img
-									src="/api/v1/users/image/{profile.image}"
-									alt={displayFullname}
-									class="size-full object-cover transition-transform duration-200 group-hover:scale-105"
-								/>
-							{:else}
-								<span>{initials}</span>
-							{/if}
-						</button>
-						<button
-							type="button"
-							disabled={uploadingAvatar}
-							onclick={() => fileInput?.click()}
-							aria-label="Upload foto profil"
-							class="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
-						>
-							<Camera class="size-3.5" />
-						</button>
-					</div>
-
-					<div class="min-w-0 space-y-1.5">
-						<div class="flex flex-wrap items-center gap-2">
-							<h3 class="truncate text-xl font-bold tracking-tight text-foreground">
-								{displayFullname}
-							</h3>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-0.5 text-xs font-medium text-foreground/85"
+			<div class="relative z-10 p-6">
+				<div class="flex flex-col gap-5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+					<div class="flex min-w-0 items-center gap-4">
+						<!-- Clickable Avatar + Camera Badge (no hover scale) -->
+						<div class="relative shrink-0">
+							<button
+								type="button"
+								disabled={uploadingAvatar}
+								onclick={() => fileInput?.click()}
+								title="Klik untuk mengganti foto profil"
+								class="relative flex size-20 items-center justify-center overflow-hidden rounded-full border-3 {bannerDark
+									? 'border-white/80'
+									: 'border-border'} bg-muted text-xl font-bold text-primary shadow-md transition-colors hover:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
 							>
-								<RoleIcon class="size-3.5 text-primary" />
-								{roleMeta.label}
-							</span>
-						</div>
-
-						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-							<span class="inline-flex items-center gap-1.5">
-								<Mail class="size-3.5 text-muted-foreground/80" />
-								{email || '-'}
-							</span>
-							{#if profile.login && profile.login !== email}
-								<span class="inline-flex items-center gap-1">
-									<AtSign class="size-3.5 text-muted-foreground/80" />
-									{profile.login}
-								</span>
-							{/if}
-							{#if department.trim()}
-								<span class="inline-flex items-center gap-1.5">
-									<Building class="size-3.5 text-muted-foreground/80" />
-									{department.trim()}
-								</span>
-							{/if}
-							{#if phone.trim()}
-								<span class="inline-flex items-center gap-1.5">
-									<Phone class="size-3.5 text-muted-foreground/80" />
-									{phone.trim()}
-								</span>
-							{/if}
-						</div>
-					</div>
-				</div>
-
-				<!-- Right Actions & Staff Rating Pill -->
-				<div class="flex shrink-0 flex-wrap items-center gap-2.5">
-					{#if auth.isAgent}
-						<a
-							href="/ratings"
-							class="inline-flex items-center gap-2 rounded-xl border bg-background px-3 py-2 text-xs transition-colors hover:border-primary/40 hover:bg-accent/50"
-						>
-							<Star class="size-4 fill-amber-400 text-amber-500" />
-							<div>
-								<div class="font-bold text-foreground">
-									{Number(profile.average_rating ?? 0).toFixed(1)}
-									<span class="font-normal text-muted-foreground">/ 5.0</span>
-								</div>
-								<div class="text-[11px] text-muted-foreground">
-									{profile.total_ratings ?? 0} ulasan
-								</div>
-							</div>
-							<ArrowUpRight class="size-3.5 text-muted-foreground" />
-						</a>
-					{/if}
-
-					<input
-						bind:this={fileInput}
-						type="file"
-						accept="image/png,image/jpeg,image/webp"
-						onchange={handleFileChange}
-						class="hidden"
-					/>
-
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={uploadingAvatar}
-						onclick={() => fileInput?.click()}
-						class="h-9 bg-card"
-					>
-						<ImagePlus class="mr-2 size-4 text-primary" />
-						{uploadingAvatar ? 'Mengunggah...' : 'Ganti Foto'}
-					</Button>
-				</div>
-			</div>
-
-			{#if avatars.length > 1}
-				<div class="relative z-10 mt-5 flex flex-wrap items-center gap-3 border-t pt-4">
-					<span class="text-xs font-medium text-muted-foreground">Riwayat Avatar:</span>
-					<div class="flex flex-wrap items-center gap-2">
-						{#each avatars as av (av.id)}
-							<div class="group relative">
-								<button
-									type="button"
-									onclick={() => setDefaultAvatar(av.id)}
-									title={av.default ? 'Avatar aktif' : 'Gunakan avatar ini'}
-									class="size-10 overflow-hidden rounded-full border-2 transition-all {av.default
-										? 'border-primary ring-2 ring-primary/20'
-										: 'border-border opacity-75 hover:border-primary/50 hover:opacity-100'}"
-								>
+								{#if profile.image}
 									<img
-										src="/api/v1/users/image/{av.store_hash}"
-										alt="Avatar"
+										src="/api/v1/users/image/{profile.image}"
+										alt={displayFullname}
 										class="size-full object-cover"
 									/>
-								</button>
-								{#if av.deletable && !av.default}
-									<button
-										type="button"
-										onclick={() => deleteAvatar(av.id)}
-										title="Hapus avatar"
-										class="absolute -top-1 -right-1 hidden size-4.5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-xs hover:text-destructive group-hover:flex"
-									>
-										<Trash2 class="size-2.5" />
-									</button>
+								{:else}
+									<span>{initials}</span>
+								{/if}
+							</button>
+							<button
+								type="button"
+								disabled={uploadingAvatar}
+								onclick={() => fileInput?.click()}
+								aria-label="Upload foto profil"
+								class="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
+							>
+								<Camera class="size-3.5" />
+							</button>
+						</div>
+
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex flex-wrap items-center gap-2">
+								<h3
+									class="truncate text-xl font-bold tracking-tight {bannerDark
+										? 'text-white drop-shadow-xs'
+										: 'text-foreground'}"
+								>
+									{displayFullname}
+								</h3>
+								<span
+									class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-medium {bannerDark
+										? 'border-white/25 bg-black/35 text-white backdrop-blur-md'
+										: 'bg-background text-foreground/85'}"
+								>
+									<RoleIcon class="size-3.5 {bannerDark ? 'text-amber-300' : 'text-primary'}" />
+									{roleMeta.label}
+								</span>
+							</div>
+
+							<div
+								class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs {bannerDark
+									? 'text-white/85'
+									: 'text-muted-foreground'}"
+							>
+								<span class="inline-flex items-center gap-1.5">
+									<Mail class="size-3.5 opacity-80" />
+									{email || '-'}
+								</span>
+								{#if profile.login && profile.login !== email}
+									<span class="inline-flex items-center gap-1">
+										<AtSign class="size-3.5 opacity-80" />
+										{profile.login}
+									</span>
+								{/if}
+								{#if department.trim()}
+									<span class="inline-flex items-center gap-1.5">
+										<Building class="size-3.5 opacity-80" />
+										{department.trim()}
+									</span>
+								{/if}
+								{#if phone.trim()}
+									<span class="inline-flex items-center gap-1.5">
+										<Phone class="size-3.5 opacity-80" />
+										{phone.trim()}
+									</span>
 								{/if}
 							</div>
-						{/each}
+						</div>
+					</div>
+
+					<!-- Right Actions & Staff Rating Pill -->
+					<div class="flex shrink-0 flex-wrap items-center gap-2">
+						{#if auth.isAgent}
+							<a
+								href="/ratings"
+								class="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-colors {bannerDark
+									? 'border-white/25 bg-black/35 text-white backdrop-blur-md hover:bg-black/50'
+									: 'bg-background hover:border-primary/40 hover:bg-accent/50'}"
+							>
+								<Star class="size-4 fill-amber-400 text-amber-500" />
+								<div>
+									<div class="font-bold">
+										{Number(profile.average_rating ?? 0).toFixed(1)}
+										<span class="font-normal opacity-75">/ 5.0</span>
+									</div>
+									<div class="text-[11px] opacity-75">
+										{profile.total_ratings ?? 0} ulasan
+									</div>
+								</div>
+								<ArrowUpRight class="size-3.5 opacity-75" />
+							</a>
+						{/if}
+
+						<input
+							bind:this={fileInput}
+							type="file"
+							accept="image/png,image/jpeg,image/webp"
+							onchange={handleFileChange}
+							class="hidden"
+						/>
+						<input
+							bind:this={bannerFileInput}
+							type="file"
+							accept="image/png,image/jpeg,image/webp"
+							onchange={handleBannerFileChange}
+							class="hidden"
+						/>
+
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={uploadingAvatar}
+							onclick={() => fileInput?.click()}
+							class="h-9 {bannerDark
+								? 'border-white/25 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 hover:text-white'
+								: 'bg-card'}"
+						>
+							<ImagePlus class="mr-2 size-4 {bannerDark ? 'text-white' : 'text-primary'}" />
+							{uploadingAvatar ? 'Mengunggah...' : 'Ganti Foto'}
+						</Button>
+
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() => (showBannerPicker = !showBannerPicker)}
+							class="h-9 {bannerDark
+								? 'border-white/25 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 hover:text-white'
+								: 'bg-card'}"
+						>
+							<Palette class="mr-2 size-4 {bannerDark ? 'text-white' : 'text-primary'}" />
+							{showBannerPicker ? 'Tutup Banner' : 'Atur Banner'}
+						</Button>
 					</div>
 				</div>
-			{/if}
+
+				<!-- Expandable Banner Picker (smooth slide expand/collapse) -->
+				{#if showBannerPicker}
+					<div
+						in:slide={{ duration: 280, easing: cubicOut }}
+						out:slide={{ duration: 220, easing: cubicOut }}
+						class="overflow-hidden"
+					>
+						<div
+							in:fade={{ duration: 220, delay: 40 }}
+							out:fade={{ duration: 120 }}
+							class="mt-5 space-y-3 rounded-xl border bg-card/95 p-4 text-card-foreground shadow-sm backdrop-blur-md"
+						>
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<div>
+								<p class="text-xs font-semibold text-foreground">Tema Banner Kartu Profil</p>
+								<p class="text-[11px] text-muted-foreground">
+									Ditampilkan memenuhi kartu profil Anda dan saat orang lain mengarahkan kursor ke foto profil Anda.
+								</p>
+							</div>
+							<div class="flex items-center gap-2">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={compressingBanner}
+									onclick={() => bannerFileInput?.click()}
+									class="h-8 text-xs"
+								>
+									<ImagePlus class="mr-1.5 size-3.5 text-primary" />
+									{compressingBanner ? 'Membuka...' : 'Upload & Crop (maks 1 MB)'}
+								</Button>
+								{#if banner.mode === 'image'}
+									<Button
+										type="button"
+										variant="ghost"
+										size="sm"
+										onclick={() => selectBannerPreset('default')}
+										class="h-8 text-xs text-muted-foreground hover:text-destructive"
+									>
+										Hapus Gambar
+									</Button>
+								{/if}
+							</div>
+						</div>
+
+						<div class="grid grid-cols-4 gap-2.5 sm:grid-cols-8">
+							{#each BANNER_PRESETS as preset (preset.key)}
+								{@const selected = banner.mode === 'preset' && banner.preset === preset.key}
+								<button
+									type="button"
+									onclick={() => selectBannerPreset(preset.key)}
+									class="group flex flex-col items-center gap-1 rounded-lg border p-1 transition-colors {selected
+										? 'border-primary bg-primary/5 ring-2 ring-primary/25'
+										: 'border-border hover:border-primary/40'}"
+								>
+									<span
+										class="flex h-8 w-full items-center justify-center rounded-md border border-black/10"
+										style="background: {preset.background};"
+									>
+										{#if selected}
+											<Check class="size-3.5 {preset.isDark ? 'text-white' : 'text-primary'}" />
+										{/if}
+									</span>
+									<span class="truncate text-[10px] font-medium text-foreground">{preset.label}</span>
+								</button>
+							{/each}
+						</div>
+
+						{#if bannerDirty}
+							<p class="text-[11px] font-medium text-primary">
+								Pratinjau aktif — klik <strong>Simpan Perubahan</strong> di bawah untuk menerapkan banner.
+							</p>
+						{/if}
+						</div>
+					</div>
+				{/if}
+
+				{#if avatars.length > 1}
+					<div
+						class="mt-5 flex flex-wrap items-center gap-3 border-t pt-4 {bannerDark
+							? 'border-white/20'
+							: ''}"
+					>
+						<span
+							class="text-xs font-medium {bannerDark
+								? 'text-white/85'
+								: 'text-muted-foreground'}"
+						>
+							Riwayat Avatar:
+						</span>
+						<div class="flex flex-wrap items-center gap-2">
+							{#each avatars as av (av.id)}
+								<div class="group relative">
+									<button
+										type="button"
+										onclick={() => setDefaultAvatar(av.id)}
+										title={av.default ? 'Avatar aktif' : 'Gunakan avatar ini'}
+										class="size-10 overflow-hidden rounded-full border-2 transition-colors {av.default
+											? 'border-primary ring-2 ring-primary/25'
+											: bannerDark
+												? 'border-white/40 opacity-85 hover:border-white hover:opacity-100'
+												: 'border-border opacity-75 hover:border-primary/50 hover:opacity-100'}"
+									>
+										<img
+											src="/api/v1/users/image/{av.store_hash}"
+											alt="Avatar"
+											class="size-full object-cover"
+										/>
+									</button>
+									{#if av.deletable && !av.default}
+										<button
+											type="button"
+											onclick={() => deleteAvatar(av.id)}
+											title="Hapus avatar"
+											class="absolute -top-1 -right-1 hidden size-4.5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-xs hover:text-destructive group-hover:flex"
+										>
+											<Trash2 class="size-2.5" />
+										</button>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					</div>
+				{/if}
+			</div>
 		</section>
 
 		<!-- Two-Column Profile & Security Form -->
@@ -670,19 +871,25 @@
 						</div>
 					</div>
 
-					<div class="space-y-2 rounded-xl border bg-background p-3.5 text-xs text-muted-foreground">
-						<div class="flex items-center gap-2">
-							<ShieldCheck class="size-3.5 shrink-0 text-emerald-600" />
-							<span>Proteksi sesi tunggal (Single-Session) aktif</span>
-						</div>
-						<div class="flex items-center gap-2">
-							<Check
-								class="size-3.5 shrink-0 {newPassword.length >= 8
-									? 'text-emerald-600'
-									: 'text-muted-foreground/60'}"
-							/>
-							<span>Gunakan kombinasi minimal 8 karakter saat mengganti sandi</span>
-						</div>
+					<div class="space-y-1.5 rounded-xl border bg-background p-3.5 text-xs">
+						<p class="mb-2 text-[11px] font-semibold text-foreground">Syarat Kata Sandi Kuat</p>
+						{#each PASSWORD_RULES as rule (rule.key)}
+							{@const passed = newPassword.length > 0 && rule.test(newPassword)}
+							<div class="flex items-center gap-2">
+								<Check
+									class="size-3.5 shrink-0 {passed
+										? 'text-emerald-600 dark:text-emerald-400'
+										: 'text-muted-foreground/50'}"
+								/>
+								<span
+									class={passed
+										? 'font-medium text-emerald-700 dark:text-emerald-300'
+										: 'text-muted-foreground'}
+								>
+									{rule.label}
+								</span>
+							</div>
+						{/each}
 					</div>
 				</div>
 
@@ -713,3 +920,11 @@
 		</form>
 	{/if}
 </div>
+
+{#if cropModalSrc}
+	<BannerCropModal
+		src={cropModalSrc}
+		onCancel={() => (cropModalSrc = null)}
+		onApply={handleCropApply}
+	/>
+{/if}

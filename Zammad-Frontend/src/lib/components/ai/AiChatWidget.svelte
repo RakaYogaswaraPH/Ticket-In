@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { fly, scale } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
+	import { scale, type TransitionConfig } from 'svelte/transition';
+	import { cubicInOut, cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import {
@@ -106,6 +106,13 @@
 	const activePos = $derived(pos ?? defaultPos());
 
 	// Position chat panel smartly based on which screen quadrant the FAB is in
+	const panelOrigin = $derived.by(() => {
+		if (typeof window === 'undefined') return 'bottom right';
+		const openLeft = activePos.x + FAB_SIZE / 2 > window.innerWidth / 2;
+		const openAbove = activePos.y + FAB_SIZE / 2 > window.innerHeight / 2;
+		return `${openAbove ? 'bottom' : 'top'} ${openLeft ? 'right' : 'left'}`;
+	});
+
 	const panelStyle = $derived.by(() => {
 		if (typeof window === 'undefined') return '';
 		const vw = window.innerWidth;
@@ -122,8 +129,32 @@
 		let top = openAbove ? activePos.y - h - 12 : activePos.y + FAB_SIZE + 12;
 		top = Math.min(Math.max(12, top), vh - h - 12);
 
-		return `left: ${Math.round(left)}px; top: ${Math.round(top)}px; width: ${Math.round(w)}px; height: ${Math.round(h)}px;`;
+		return `left: ${Math.round(left)}px; top: ${Math.round(top)}px; width: ${Math.round(w)}px; height: ${Math.round(h)}px; transform-origin: ${panelOrigin};`;
 	});
+
+	function chatPanelIn(
+		_node: Element,
+		{ duration = 300 }: { duration?: number } = {}
+	): TransitionConfig {
+		return {
+			duration,
+			easing: cubicOut,
+			css: (t, u) =>
+				`opacity: ${t}; transform: translate3d(0, ${(u * 14).toFixed(1)}px, 0) scale(${(0.88 + t * 0.12).toFixed(4)});`
+		};
+	}
+
+	function chatPanelOut(
+		_node: Element,
+		{ duration = 220 }: { duration?: number } = {}
+	): TransitionConfig {
+		return {
+			duration,
+			easing: cubicInOut,
+			css: (t, u) =>
+				`opacity: ${t}; transform: translate3d(0, ${(u * 10).toFixed(1)}px, 0) scale(${(0.9 + t * 0.1).toFixed(4)}); pointer-events: none;`
+		};
+	}
 
 	function handlePointerDown(event: PointerEvent) {
 		if (event.button !== 0) return;
@@ -423,11 +454,12 @@
 	<!-- Chat Popup Window -->
 	{#if open}
 		<div
-			transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+			in:chatPanelIn
+			out:chatPanelOut
 			style={panelStyle}
 			role="dialog"
 			aria-label={widgetConfig.bot_name}
-			class="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl shadow-black/20 transition-[width,height] duration-250 ease-out"
+			class="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl shadow-black/20 transition-[width,height,left,top] duration-250 ease-out"
 		>
 			<!-- Header -->
 			<div class="flex shrink-0 items-center justify-between gap-2 bg-primary px-3.5 py-2.5 text-primary-foreground">
@@ -693,14 +725,28 @@
 		aria-expanded={open}
 		transition:scale={{ start: 0.7, duration: 220, easing: cubicOut }}
 		class="group fixed z-40 flex touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-black/25 ring-2 ring-background transition-shadow duration-200 select-none hover:shadow-2xl {dragging
-			? 'cursor-grabbing scale-105'
-			: 'cursor-grab hover:scale-105'}"
+			? 'cursor-grabbing'
+			: 'cursor-grab'}"
 	>
-		{#if open}
-			<X class="size-5.5 transition-transform duration-200" />
-		{:else}
-			<MessageSquareText class="size-5.5 transition-transform duration-200 group-hover:scale-110" />
-		{/if}
+		<span
+			class="relative flex size-6 items-center justify-center"
+			aria-hidden="true"
+		>
+			<span
+				class="absolute inset-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] {open
+					? 'scale-100 rotate-0 opacity-100'
+					: 'scale-0 -rotate-90 opacity-0'}"
+			>
+				<X class="size-5.5" />
+			</span>
+			<span
+				class="absolute inset-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] {open
+					? 'scale-0 rotate-90 opacity-0'
+					: 'scale-100 rotate-0 opacity-100'}"
+			>
+				<MessageSquareText class="size-5.5" />
+			</span>
+		</span>
 
 		<!-- Tiny drag hint dot on hover -->
 		{#if !open}

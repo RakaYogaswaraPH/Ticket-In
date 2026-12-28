@@ -10,7 +10,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Plus, RefreshCw, AlertCircle, X, Pencil, CheckCircle2, Search } from '@lucide/svelte';
+	import { Plus, RefreshCw, AlertCircle, X, Pencil, Search } from '@lucide/svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	interface RoleItem {
 		id: number;
@@ -33,7 +34,6 @@
 	let permissions = $state<PermissionItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	// Modal State (shared for Create & Edit)
 	let modalMode = $state<'create' | 'edit' | null>(null);
@@ -75,7 +75,6 @@
 		formPermissionIds = [];
 		permSearch = '';
 		errorMessage = null;
-		successMessage = null;
 	}
 
 	function openEditModal(r: RoleItem) {
@@ -88,7 +87,6 @@
 		formPermissionIds = [...(r.permission_ids ?? [])];
 		permSearch = '';
 		errorMessage = null;
-		successMessage = null;
 	}
 
 	function closeModal() {
@@ -121,7 +119,6 @@
 
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload = {
 				name: formName.trim(),
@@ -133,10 +130,10 @@
 
 			if (modalMode === 'create') {
 				await api.post('/api/v1/roles', payload);
-				successMessage = 'Role baru berhasil ditambahkan.';
+				toast.success('Role baru berhasil ditambahkan.');
 			} else if (modalMode === 'edit' && editingRoleId !== null) {
 				await api.put(`/api/v1/roles/${editingRoleId}`, payload);
-				successMessage = 'Role dan hak akses berhasil diperbarui.';
+				toast.success('Role dan hak akses berhasil diperbarui.');
 			}
 
 			closeModal();
@@ -189,13 +186,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

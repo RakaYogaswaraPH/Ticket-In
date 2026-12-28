@@ -10,7 +10,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Plus, RefreshCw, AlertCircle, X, Pencil, CheckCircle2 } from '@lucide/svelte';
+	import { Plus, RefreshCw, AlertCircle, X, Pencil } from '@lucide/svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	interface OrgItem {
 		id: number;
@@ -25,7 +26,6 @@
 	let items = $state<OrgItem[]>([]);
 	let loading = $state(true);
 	let errorMessage = $state<string | null>(null);
-	let successMessage = $state<string | null>(null);
 
 	let modalMode = $state<'create' | 'edit' | null>(null);
 	let editingId = $state<number | null>(null);
@@ -77,7 +77,6 @@
 		if (!formName.trim()) return;
 		saving = true;
 		errorMessage = null;
-		successMessage = null;
 		try {
 			const payload = {
 				name: formName.trim(),
@@ -89,10 +88,10 @@
 			};
 			if (modalMode === 'create') {
 				await api.post('/api/v1/organizations', payload);
-				successMessage = 'Organisasi baru berhasil ditambahkan.';
+				toast.success('Organisasi baru berhasil ditambahkan.');
 			} else if (modalMode === 'edit' && editingId !== null) {
 				await api.put(`/api/v1/organizations/${editingId}`, payload);
-				successMessage = 'Data organisasi berhasil diperbarui.';
+				toast.success('Data organisasi berhasil diperbarui.');
 			}
 			modalMode = null;
 			editingId = null;
@@ -144,13 +143,6 @@
 		<div class="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
-		</div>
-	{/if}
-
-	{#if successMessage}
-		<div class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-			<CheckCircle2 class="size-4 shrink-0" />
-			<span>{successMessage}</span>
 		</div>
 	{/if}
 

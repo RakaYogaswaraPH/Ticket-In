@@ -415,6 +415,11 @@
 		void loadLookups();
 		void loadTicketData();
 
+		const handleTicketUpdated = () => {
+			void loadTicketData(false);
+		};
+		window.addEventListener('brisk:ticket-updated', handleTicketUpdated);
+
 		// Real-time chat polling every 3 seconds
 		const interval = setInterval(() => {
 			void loadTicketData(true);
@@ -422,6 +427,7 @@
 
 		return () => {
 			clearInterval(interval);
+			window.removeEventListener('brisk:ticket-updated', handleTicketUpdated);
 			if (successTimer) clearTimeout(successTimer);
 		};
 	});

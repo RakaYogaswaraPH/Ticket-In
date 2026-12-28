@@ -58,6 +58,21 @@ Rails.application.config.to_prepare do
         s.skip_validate = true
         s.save!
       end
+      if ActiveRecord::Base.connection.data_source_exists?('settings') && !Setting.exists?(name: 'brisk_ai_assistant')
+        ai_s = Setting.new(
+          title:         'AI Assistant Configuration',
+          name:          'brisk_ai_assistant',
+          area:          'Custom::AiAssistant',
+          description:   'Configuration for the floating AI chatbot widget (OpenAI-compatible endpoint).',
+          options:       {},
+          state_initial: { value: {} },
+          state_current: { value: {} },
+          preferences:   { permission: ['admin'] },
+          frontend:      false
+        )
+        ai_s.skip_validate = true
+        ai_s.save!
+      end
     rescue ActiveRecord::NoDatabaseError, ActiveRecord::StatementInvalid => e
       Rails.logger.warn("[BriskBranding] Deferred setting registration: #{e.message}")
     end

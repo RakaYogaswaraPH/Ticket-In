@@ -95,6 +95,11 @@
 
 	onMount(() => {
 		void loadTickets();
+		const handleTicketUpdated = () => {
+			void loadTickets();
+		};
+		window.addEventListener('brisk:ticket-updated', handleTicketUpdated);
+		return () => window.removeEventListener('brisk:ticket-updated', handleTicketUpdated);
 	});
 </script>
 

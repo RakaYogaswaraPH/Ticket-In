@@ -42,6 +42,7 @@ export const settingsCategories: SettingsCategory[] = [
 		title: 'Settings',
 		items: [
 			{ label: 'Branding', href: '/settings/branding', slug: 'branding' },
+			{ label: 'AI Assistant', href: '/settings/ai-assistant', slug: 'ai-assistant' },
 			{ label: 'System', href: '/settings/system-settings', slug: 'system-settings' },
 			{ label: 'Security', href: '/settings/security', slug: 'security' },
 			{ label: 'Ticket', href: '/settings/ticket-settings', slug: 'ticket-settings' }

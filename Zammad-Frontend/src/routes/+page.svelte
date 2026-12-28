@@ -232,6 +232,11 @@
 
 	onMount(() => {
 		void refreshAll();
+		const handleTicketUpdated = () => {
+			void refreshAll();
+		};
+		window.addEventListener('brisk:ticket-updated', handleTicketUpdated);
+
 		const interval = setInterval(() => {
 			if (auth.isAgent) {
 				void loadStaffMetrics();
@@ -241,7 +246,10 @@
 			}
 		}, 30000);
 
-		return () => clearInterval(interval);
+		return () => {
+			clearInterval(interval);
+			window.removeEventListener('brisk:ticket-updated', handleTicketUpdated);
+		};
 	});
 </script>
 

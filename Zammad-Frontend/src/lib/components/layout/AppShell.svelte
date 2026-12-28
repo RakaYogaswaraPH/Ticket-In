@@ -12,6 +12,7 @@
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
 	import NotificationToaster from '#lib/components/layout/NotificationToaster.svelte';
 	import ThemeToggle from '#lib/components/layout/ThemeToggle.svelte';
+	import AiChatWidget from '#lib/components/ai/AiChatWidget.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
@@ -343,3 +344,4 @@
 </div>
 
 <NotificationToaster />
+<AiChatWidget />

@@ -3,9 +3,104 @@
 class SlaReportsController < ApplicationController
   prepend_before_action :authentication_check
   before_action :authorize_staff!, except: [:ticket_sla]
+  before_action :authorize_admin!, only: %i[update_sop_config reset_sop_config]
+
+  DEFAULT_SOP_CONFIG = {
+    'target_minutes' => 1440,
+    'categories'     => [
+      { 'label' => '< 1 Jam',     'max_minutes' => 60,   'color' => 'emerald' },
+      { 'label' => '1 - 4 Jam',   'max_minutes' => 240,  'color' => 'teal' },
+      { 'label' => '4 - 24 Jam',  'max_minutes' => 1440, 'color' => 'amber' },
+      { 'label' => '1 - 3 Hari',  'max_minutes' => 4320, 'color' => 'orange' },
+      { 'label' => '> 3 Hari',    'max_minutes' => nil,  'color' => 'rose' }
+    ]
+  }.freeze
+
+  ALLOWED_SOP_COLORS = %w[primary emerald teal blue amber orange rose].freeze
+
+  # GET /api/v1/sla_reports/sop_config
+  def show_sop_config
+    response.headers['Cache-Control'] = 'no-store'
+    render json: sop_response_payload(current_sop_config), status: :ok
+  end
+
+  # PUT /api/v1/sla_reports/sop_config
+  def update_sop_config
+    ensure_sop_setting_record!
+
+    target_min = params[:target_minutes].to_i
+    if target_min < 1 || target_min > 525_600
+      return render json: { error: 'Target waktu pelayanan harus antara 1 menit hingga 365 hari.' }, status: :unprocessable_entity
+    end
+
+    raw_cats = params[:categories]
+    unless raw_cats.is_a?(Array) && raw_cats.length >= 1 && raw_cats.length <= 5
+      return render json: { error: 'Jumlah kategori harus antara 1 sampai 5 kategori.' }, status: :unprocessable_entity
+    end
+
+    parsed_cats = []
+    seen_bounds = {}
+    unbounded_seen = false
+
+    raw_cats.each_with_index do |raw, idx|
+      item = raw.is_a?(ActionController::Parameters) ? raw.to_unsafe_h : (raw.is_a?(Hash) ? raw : {})
+      label = (item['label'] || item[:label]).to_s.strip[0, 60]
+      if label.blank?
+        return render json: { error: "Label kategori ke-#{idx + 1} tidak boleh kosong." }, status: :unprocessable_entity
+      end
+
+      color = (item['color'] || item[:color]).to_s.strip
+      color = 'primary' unless ALLOWED_SOP_COLORS.include?(color)
+
+      raw_max = item.key?('max_minutes') ? item['max_minutes'] : item[:max_minutes]
+      if raw_max.nil? || raw_max.to_s.strip == ''
+        if unbounded_seen
+          return render json: { error: 'Hanya boleh ada 1 kategori tanpa batas atas (di atas batas sebelumnya).' }, status: :unprocessable_entity
+        end
+        unbounded_seen = true
+        parsed_cats << { 'label' => label, 'max_minutes' => nil, 'color' => color }
+      else
+        max_min = raw_max.to_i
+        if max_min < 1 || max_min > 525_600
+          return render json: { error: "Batas waktu kategori \"#{label}\" tidak valid." }, status: :unprocessable_entity
+        end
+        if seen_bounds[max_min]
+          return render json: { error: "Terdapat batas waktu duplikat (#{format_duration(max_min)}). Setiap kategori harus memiliki batas berbeda." }, status: :unprocessable_entity
+        end
+        seen_bounds[max_min] = true
+        parsed_cats << { 'label' => label, 'max_minutes' => max_min, 'color' => color }
+      end
+    end
+
+    bounded = parsed_cats.select { |c| c['max_minutes'].present? }.sort_by { |c| c['max_minutes'] }
+    unbounded = parsed_cats.select { |c| c['max_minutes'].nil? }
+    final_cats = bounded + unbounded
+
+    cfg = {
+      'target_minutes' => target_min,
+      'categories'     => final_cats
+    }
+    save_sop_config!(cfg)
+
+    render json: sop_response_payload(cfg), status: :ok
+  rescue => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  end
+
+  # POST /api/v1/sla_reports/sop_config/reset
+  def reset_sop_config
+    ensure_sop_setting_record!
+    cfg = DEFAULT_SOP_CONFIG.deep_dup
+    save_sop_config!(cfg)
+    render json: sop_response_payload(cfg), status: :ok
+  rescue => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  end
 
   # GET /api/v1/sla_reports/summary
   def summary
+    cfg = current_sop_config
+    target_min = cfg['target_minutes'].to_i
     scope = filtered_closed_tickets
 
     raw_stats = scope.pick(
@@ -14,7 +109,7 @@ class SlaReportsController < ApplicationController
       Arel.sql('MIN(tickets.close_in_min)'),
       Arel.sql('MAX(tickets.close_in_min)'),
       Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min <= 60)'),
-      Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min <= 1440)')
+      Arel.sql("COUNT(*) FILTER (WHERE tickets.close_in_min <= #{target_min})")
     )
 
     count = raw_stats ? raw_stats[0].to_i : 0
@@ -29,6 +124,9 @@ class SlaReportsController < ApplicationController
         max_duration_human: '0 menit',
         under_1_hour_count: 0,
         under_24_hours_count: 0,
+        within_target_count: 0,
+        target_minutes: target_min,
+        target_label: format_target_label(target_min),
         sla_compliance_rate: 100.0
       }, status: :ok
     end
@@ -37,8 +135,8 @@ class SlaReportsController < ApplicationController
     min_min = raw_stats[2].to_i
     max_min = raw_stats[3].to_i
     under_1h = raw_stats[4].to_i
-    under_24h = raw_stats[5].to_i
-    compliance = ((under_24h.to_f / count) * 100).round(1)
+    within_target = raw_stats[5].to_i
+    compliance = ((within_target.to_f / count) * 100).round(1)
 
     render json: {
       total_closed: count,
@@ -49,7 +147,10 @@ class SlaReportsController < ApplicationController
       max_duration_min: max_min,
       max_duration_human: format_duration(max_min),
       under_1_hour_count: under_1h,
-      under_24_hours_count: under_24h,
+      under_24_hours_count: within_target,
+      within_target_count: within_target,
+      target_minutes: target_min,
+      target_label: format_target_label(target_min),
       sla_compliance_rate: compliance
     }, status: :ok
   end
@@ -79,22 +180,40 @@ class SlaReportsController < ApplicationController
       daily_counts << count
     end
 
-    # 2. Distribution Buckets (Single optimized query instead of 5 separate counts)
-    dist_stats = scope.pick(
-      Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min < 60)'),
-      Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min >= 60 AND tickets.close_in_min < 240)'),
-      Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min >= 240 AND tickets.close_in_min < 1440)'),
-      Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min >= 1440 AND tickets.close_in_min < 4320)'),
-      Arel.sql('COUNT(*) FILTER (WHERE tickets.close_in_min >= 4320)')
-    )
+    # 2. Distribution Buckets (Dynamic from brisk_sop_categories setting)
+    cfg = current_sop_config
+    categories = cfg['categories']
+    sql_parts = []
+    prev_max = nil
 
-    buckets = {
-      '< 1 Jam'    => dist_stats ? dist_stats[0].to_i : 0,
-      '1 - 4 Jam'  => dist_stats ? dist_stats[1].to_i : 0,
-      '4 - 24 Jam' => dist_stats ? dist_stats[2].to_i : 0,
-      '1 - 3 Hari' => dist_stats ? dist_stats[3].to_i : 0,
-      '> 3 Hari'   => dist_stats ? dist_stats[4].to_i : 0
-    }
+    categories.each do |cat|
+      max_min = cat['max_minutes']
+      cond = if max_min.nil?
+               prev_max ? "tickets.close_in_min >= #{prev_max.to_i}" : 'tickets.close_in_min IS NOT NULL'
+             elsif prev_max.nil?
+               "tickets.close_in_min < #{max_min.to_i}"
+             else
+               "tickets.close_in_min >= #{prev_max.to_i} AND tickets.close_in_min < #{max_min.to_i}"
+             end
+      sql_parts << Arel.sql("COUNT(*) FILTER (WHERE #{cond})")
+      prev_max = max_min if max_min.present?
+    end
+
+    dist_stats = sql_parts.any? ? scope.pick(*sql_parts) : []
+    dist_stats = [dist_stats] unless dist_stats.is_a?(Array)
+
+    buckets = {}
+    distribution_items = []
+    categories.each_with_index do |cat, idx|
+      cnt = (dist_stats && dist_stats[idx]).to_i
+      buckets[cat['label']] = cnt
+      distribution_items << {
+        label: cat['label'],
+        max_minutes: cat['max_minutes'],
+        color: cat['color'] || 'primary',
+        count: cnt
+      }
+    end
 
     # 3. By Group
     group_stats = scope.joins(:group)
@@ -136,6 +255,7 @@ class SlaReportsController < ApplicationController
         counts: daily_counts
       },
       distribution: buckets,
+      distribution_items: distribution_items,
       by_group: by_group,
       by_priority: by_priority
     }, status: :ok
@@ -251,6 +371,81 @@ class SlaReportsController < ApplicationController
   end
 
   private
+
+  def ensure_sop_setting_record!
+    return if Setting.exists?(name: 'brisk_sop_categories')
+
+    s = Setting.new(
+      title:         'Service Time SOP Categories',
+      name:          'brisk_sop_categories',
+      area:          'Custom::ServiceTime',
+      description:   'Configurable SOP duration target and categories for Service Time reports.',
+      options:       {},
+      state_initial: { value: DEFAULT_SOP_CONFIG },
+      state_current: { value: DEFAULT_SOP_CONFIG },
+      preferences:   { permission: ['admin'] },
+      frontend:      false
+    )
+    s.skip_validate = true
+    s.save!
+  end
+
+  def current_sop_config
+    ensure_sop_setting_record!
+    raw = Setting.get('brisk_sop_categories')
+    raw = raw.stringify_keys if raw.is_a?(Hash)
+    return DEFAULT_SOP_CONFIG.deep_dup unless raw.is_a?(Hash)
+
+    target = raw['target_minutes'].to_i
+    target = DEFAULT_SOP_CONFIG['target_minutes'] if target <= 0
+
+    cats = raw['categories']
+    if !cats.is_a?(Array) || cats.empty?
+      cats = DEFAULT_SOP_CONFIG['categories'].deep_dup
+    else
+      cats = cats.first(5).map do |c|
+        h = c.is_a?(Hash) ? c.stringify_keys : {}
+        color = ALLOWED_SOP_COLORS.include?(h['color']) ? h['color'] : 'primary'
+        max_m = h['max_minutes'].nil? || h['max_minutes'].to_s == '' ? nil : h['max_minutes'].to_i
+        { 'label' => h['label'].to_s, 'max_minutes' => max_m, 'color' => color }
+      end
+    end
+
+    { 'target_minutes' => target, 'categories' => cats }
+  rescue
+    DEFAULT_SOP_CONFIG.deep_dup
+  end
+
+  def save_sop_config!(hash)
+    setting = Setting.find_by!(name: 'brisk_sop_categories')
+    setting.skip_validate = true
+    setting.state_current = { value: hash }
+    setting.save!
+    Setting.reload
+  end
+
+  def format_target_label(minutes)
+    mins = minutes.to_i
+    return "≤ #{mins / 1440} Hari" if mins >= 1440 && (mins % 1440).zero?
+    return "≤ #{mins / 60} Jam" if mins >= 60 && (mins % 60).zero?
+
+    "≤ #{format_duration(mins)}"
+  end
+
+  def sop_response_payload(cfg)
+    target = cfg['target_minutes'].to_i
+    {
+      target_minutes: target,
+      target_label: format_target_label(target),
+      categories: cfg['categories']
+    }
+  end
+
+  def authorize_admin!
+    return if current_user&.roles&.exists?(name: 'Admin')
+
+    render json: { error: 'Hanya Administrator yang dapat mengubah pengaturan SOP pelayanan.' }, status: :forbidden
+  end
 
   def app_timezone
     @app_timezone ||= begin

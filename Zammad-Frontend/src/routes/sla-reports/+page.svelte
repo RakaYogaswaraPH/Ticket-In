@@ -141,9 +141,42 @@
 
 	const maxDistCount = $derived.by(() => {
 		if (!chartData) return 1;
-		const vals = Object.values(chartData.distribution);
+		const vals = chartData.distribution_items
+			? chartData.distribution_items.map((i) => i.count)
+			: Object.values(chartData.distribution);
 		return Math.max(1, ...vals);
 	});
+
+	const distributionItems = $derived.by(() => {
+		if (!chartData) return [];
+		if (chartData.distribution_items && chartData.distribution_items.length > 0) {
+			return chartData.distribution_items;
+		}
+		return Object.entries(chartData.distribution).map(([label, count]) => ({
+			label,
+			color: 'primary' as const,
+			count
+		}));
+	});
+
+	function sopBarClass(color?: string): string {
+		switch (color) {
+			case 'emerald':
+				return 'bg-emerald-500';
+			case 'teal':
+				return 'bg-teal-500';
+			case 'blue':
+				return 'bg-blue-500';
+			case 'amber':
+				return 'bg-amber-500';
+			case 'orange':
+				return 'bg-orange-500';
+			case 'rose':
+				return 'bg-rose-500';
+			default:
+				return 'bg-primary';
+		}
+	}
 
 	const maxDailyMinutes = $derived.by(() => {
 		if (!chartData || chartData.daily_trend.avg_minutes.length === 0) return 1;
@@ -329,13 +362,17 @@
 
 			<Card.Root class="flex h-full flex-col justify-between">
 				<Card.Header class="pb-2">
-					<Card.Description>Tingkat Pelayanan (&le; 24 Jam)</Card.Description>
+					<Card.Description>
+						Tingkat Pelayanan ({summary?.target_label ?? '≤ 24 Jam'})
+					</Card.Description>
 					<Card.Title class="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums">
 						{summary ? `${summary.sla_compliance_rate}%` : '—'}
 					</Card.Title>
 				</Card.Header>
 				<Card.Content class="pt-0 text-xs text-muted-foreground">
-					{summary ? `${summary.under_24_hours_count} dari ${summary.total_closed} tiket` : ''}
+					{summary
+						? `${summary.within_target_count ?? summary.under_24_hours_count} dari ${summary.total_closed} tiket`
+						: ''}
 				</Card.Content>
 			</Card.Root>
 			{/if}
@@ -349,16 +386,16 @@
 						<Card.Title class="text-base">Distribusi Durasi Pengerjaan</Card.Title>
 					</Card.Header>
 					<Card.Content class="space-y-3">
-						{#each Object.entries(chartData.distribution) as [label, count] (label)}
+						{#each distributionItems as item (item.label)}
 							<div class="space-y-1">
 								<div class="flex justify-between text-xs">
-									<span class="font-medium">{label}</span>
-									<span class="text-muted-foreground">{count} tiket</span>
+									<span class="font-medium">{item.label}</span>
+									<span class="text-muted-foreground">{item.count} tiket</span>
 								</div>
 								<div class="h-2.5 w-full overflow-hidden rounded-full bg-muted">
 									<div
-										class="h-full rounded-full bg-primary transition-all"
-										style="width: {(count / maxDistCount) * 100}%"
+										class="h-full rounded-full transition-all {sopBarClass(item.color)}"
+										style="width: {(item.count / maxDistCount) * 100}%"
 									></div>
 								</div>
 							</div>

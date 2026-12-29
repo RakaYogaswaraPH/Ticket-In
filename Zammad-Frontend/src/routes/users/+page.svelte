@@ -20,7 +20,6 @@
 		Loader2,
 		RefreshCw,
 		Search,
-		Star,
 		Ticket,
 		UserCheck,
 		Users
@@ -454,28 +453,20 @@
 									</a>
 								</td>
 
-								<!-- Role + Staff Rating -->
-								<td class="px-4 py-2.5 whitespace-nowrap">
-									<div class="flex flex-col items-start gap-1">
-										<Badge
-											variant={user.is_staff ? 'default' : 'secondary'}
-											class="h-5 px-2 text-[10px] {user.is_staff
-												? 'bg-primary text-primary-foreground'
-												: ''}"
-										>
-											{user.role_name}
-										</Badge>
-										{#if user.is_staff && (user.total_ratings ?? 0) > 0}
-											<span class="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-												<Star class="size-3 fill-amber-400 text-amber-500" />
-												{(user.average_rating ?? 0).toFixed(1)}
-											</span>
-										{/if}
-									</div>
+								<!-- Role -->
+								<td class="px-4 py-2.5 align-middle whitespace-nowrap">
+									<Badge
+										variant={user.is_staff ? 'default' : 'secondary'}
+										class="h-5 px-2 text-[10px] {user.is_staff
+											? 'bg-primary text-primary-foreground'
+											: ''}"
+									>
+										{user.role_name}
+									</Badge>
 								</td>
 
 								<!-- Online / Offline Status -->
-								<td class="px-4 py-2.5 whitespace-nowrap">
+								<td class="px-4 py-2.5 align-middle whitespace-nowrap">
 									{#if user.online}
 										<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
 											<span class="size-1.5 rounded-full bg-emerald-500"></span>
@@ -490,14 +481,14 @@
 								</td>
 
 								<!-- Last Seen -->
-								<td class="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
+								<td class="px-4 py-2.5 align-middle whitespace-nowrap text-muted-foreground">
 									{formatLastSeen(user, nowTick)}
 								</td>
 
 								<!-- Active Tickets (compact dropdown when > 1) -->
-								<td class="w-[290px] max-w-[300px] px-4 py-2.5 align-top">
+								<td class="w-[290px] max-w-[300px] px-4 py-2.5 align-middle">
 									{#if user.active_tickets.length === 0}
-										<span class="inline-block py-1.5 text-[11px] text-muted-foreground">
+										<span class="inline-flex items-center text-[11px] text-muted-foreground">
 											{user.is_staff ? 'Standby' : 'Tidak ada tiket'}
 										</span>
 									{:else if user.active_tickets.length === 1}
@@ -505,7 +496,7 @@
 										<a
 											href="/tickets/{t.id}"
 											title="{t.title}{t.state ? ` (${t.state})` : ''}"
-											class="inline-flex w-full items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] transition-colors hover:border-primary/50 {stateBadgeClass(t.state)}"
+											class="flex w-full items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] transition-colors hover:border-primary/50 {stateBadgeClass(t.state)}"
 										>
 											<span class="shrink-0 font-mono font-semibold">#{t.number}</span>
 											<span class="truncate">{t.title}</span>

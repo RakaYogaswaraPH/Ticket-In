@@ -23,6 +23,7 @@ export const settingsCategories: SettingsCategory[] = [
 			{ label: 'Tags', href: '/settings/tags', slug: 'tags' },
 			{ label: 'Calendars', href: '/settings/calendars', slug: 'calendars' },
 			{ label: 'SLAs', href: '/settings/slas', slug: 'slas' },
+			{ label: 'Pelayanan', href: '/settings/pelayanan', slug: 'pelayanan' },
 			{ label: 'Triggers', href: '/settings/triggers', slug: 'triggers' },
 			{ label: 'Public Links', href: '/settings/public-links', slug: 'public-links' },
 			{ label: 'Webhooks', href: '/settings/webhooks', slug: 'webhooks' },

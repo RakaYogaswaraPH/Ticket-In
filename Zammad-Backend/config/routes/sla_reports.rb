@@ -8,5 +8,8 @@ Zammad::Application.routes.draw do
   match api_path + '/sla_reports/tickets',               to: 'sla_reports#tickets', via: :get
   match api_path + '/sla_reports/filters_meta',          to: 'sla_reports#filters_meta', via: :get
   match api_path + '/sla_reports/ticket_sla/:id',        to: 'sla_reports#ticket_sla', via: :get
+  match api_path + '/sla_reports/sop_config',            to: 'sla_reports#show_sop_config', via: :get
+  match api_path + '/sla_reports/sop_config',            to: 'sla_reports#update_sop_config', via: :put
+  match api_path + '/sla_reports/sop_config/reset',      to: 'sla_reports#reset_sop_config', via: :post
 end
 

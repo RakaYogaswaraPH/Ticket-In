@@ -74,7 +74,31 @@ export interface SlaSummary {
 	max_duration_human: string;
 	under_1_hour_count: number;
 	under_24_hours_count: number;
+	within_target_count?: number;
+	target_minutes?: number;
+	target_label?: string;
 	sla_compliance_rate: number;
+}
+
+export type SopBarColor = 'primary' | 'emerald' | 'teal' | 'blue' | 'amber' | 'orange' | 'rose';
+
+export interface SopCategory {
+	label: string;
+	max_minutes: number | null;
+	color: SopBarColor;
+}
+
+export interface SopConfig {
+	target_minutes: number;
+	target_label: string;
+	categories: SopCategory[];
+}
+
+export interface SlaDistributionItem {
+	label: string;
+	max_minutes: number | null;
+	color: SopBarColor;
+	count: number;
 }
 
 export interface SlaChartData {
@@ -85,6 +109,7 @@ export interface SlaChartData {
 		counts: number[];
 	};
 	distribution: Record<string, number>;
+	distribution_items?: SlaDistributionItem[];
 	by_group: Array<{
 		id: number;
 		name: string;

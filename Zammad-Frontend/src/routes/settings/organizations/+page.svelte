@@ -12,6 +12,7 @@
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
 	import { Plus, RefreshCw, AlertCircle, X, Pencil } from '@lucide/svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 
 	interface OrgItem {
 		id: number;
@@ -125,7 +126,7 @@
 	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Organizations</h2>
-			<p class="text-sm text-muted-foreground">Daftar organisasi atau instansi pelanggan.</p>
+			<p class="text-sm text-muted-foreground">{i18n.locale === 'id' ? 'Daftar organisasi atau instansi pelanggan.' : 'List of customer organizations or departments.'}</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadItems} disabled={loading}>
@@ -134,7 +135,7 @@
 			</Button>
 			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 				<Plus class="mr-2 size-4" />
-				Tambah Organisasi
+				{i18n.locale === 'id' ? 'Tambah Organisasi' : 'Add Organization'}
 			</Button>
 		</div>
 	</div>
@@ -152,12 +153,12 @@
 				<table class="w-full min-w-[580px] text-left text-sm">
 					<thead class="border-b text-xs text-muted-foreground uppercase">
 						<tr>
-							<th class="w-12 py-2 pr-3">No.</th>
-							<th class="py-2 pr-4">Nama Organisasi</th>
+							<th class="w-12 py-2 pr-3">{i18n.locale === 'id' ? 'No.' : '#'}</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Nama Organisasi' : 'Organization Name'}</th>
 							<th class="py-2 pr-4">Domain</th>
 							<th class="py-2 pr-4">Shared</th>
 							<th class="py-2 pr-4">Status</th>
-							<th class="py-2 text-right">Aksi</th>
+							<th class="py-2 text-right">{i18n.locale === 'id' ? 'Aksi' : 'Actions'}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y">
@@ -166,17 +167,17 @@
 								<tr><td colspan="6" class="py-2.5"><Skeleton class="h-6 w-full" /></td></tr>
 							{/each}
 						{:else if items.length === 0}
-							<tr><td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada organisasi.</td></tr>
+							<tr><td colspan="6" class="py-8 text-center text-muted-foreground">{i18n.locale === 'id' ? 'Belum ada organisasi.' : 'No organizations yet.'}</td></tr>
 						{:else}
 							{#each items as org, idx (org.id)}
 								<tr class="animate-brisk-fade-up hover:bg-muted/40">
 									<td class="py-2.5 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{idx + 1}</td>
 									<td class="py-2.5 pr-4 font-medium">{org.name}</td>
 									<td class="py-2.5 pr-4 text-xs text-muted-foreground">{org.domain || '-'}</td>
-									<td class="py-2.5 pr-4 text-xs whitespace-nowrap">{org.shared ? 'Ya' : 'Tidak'}</td>
+									<td class="py-2.5 pr-4 text-xs whitespace-nowrap">{org.shared ? (i18n.locale === 'id' ? 'Ya' : 'Yes') : (i18n.locale === 'id' ? 'Tidak' : 'No')}</td>
 									<td class="py-2.5 pr-4 whitespace-nowrap">
 										<Badge variant={org.active ? 'default' : 'outline'}>
-											{org.active ? 'Aktif' : 'Nonaktif'}
+											{org.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 										</Badge>
 									</td>
 									<td class="py-2.5 text-right whitespace-nowrap">
@@ -186,7 +187,7 @@
 												Edit
 											</Button>
 											<Button variant="outline" size="sm" onclick={() => toggleActive(org)}>
-												{org.active ? 'Nonaktifkan' : 'Aktifkan'}
+												{org.active ? (i18n.locale === 'id' ? 'Nonaktifkan' : 'Deactivate') : (i18n.locale === 'id' ? 'Aktifkan' : 'Activate')}
 											</Button>
 										</div>
 									</td>
@@ -216,7 +217,7 @@
 			<Card.Content>
 				<form onsubmit={handleSave} class="space-y-3">
 					<div class="space-y-1">
-						<Label for="oname">Nama Organisasi</Label>
+						<Label for="oname">{i18n.locale === 'id' ? 'Nama Organisasi' : 'Organization Name'}</Label>
 						<Input id="oname" bind:value={formName} required disabled={saving} />
 					</div>
 					<div class="space-y-1">
@@ -224,7 +225,7 @@
 						<Input id="odomain" bind:value={formDomain} placeholder="contoh.go.id" disabled={saving} />
 					</div>
 					<div class="space-y-1">
-						<Label for="onote">Catatan</Label>
+						<Label for="onote">{i18n.locale === 'id' ? 'Catatan' : 'Note'}</Label>
 						<Input id="onote" bind:value={formNote} disabled={saving} />
 					</div>
 					<div class="space-y-2 pt-1">
@@ -242,7 +243,7 @@
 						</label>
 					</div>
 					<div class="flex justify-end gap-2 pt-2">
-						<Button type="button" variant="outline" onclick={() => (modalMode = null)} disabled={saving}>Batal</Button>
+						<Button type="button" variant="outline" onclick={() => (modalMode = null)} disabled={saving}>{i18n.locale === 'id' ? 'Batal' : 'Cancel'}</Button>
 						<Button type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</Button>
 					</div>
 				</form>

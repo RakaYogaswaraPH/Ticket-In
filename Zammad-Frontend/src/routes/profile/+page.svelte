@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import { fade, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -157,14 +158,29 @@
 			avatars = Array.isArray(avList) ? avList : [];
 
 			try {
-				const detail = await api.get<{ banner?: Partial<ProfileBanner> }>(
-					`/api/v1/user_profile/${me.id}`
-				);
+				const detail = await api.get<{
+					email?: string;
+					department?: string;
+					phone?: string;
+					banner?: Partial<ProfileBanner>;
+				}>(`/api/v1/user_profile/${me.id}`);
+				const resolvedEmail = detail?.email ?? me.email ?? '';
+				const resolvedDepartment = detail?.department ?? me.department ?? '';
+				const resolvedPhone = detail?.phone ?? me.phone ?? '';
+				profile = {
+					...me,
+					email: resolvedEmail,
+					department: resolvedDepartment,
+					phone: resolvedPhone
+				};
+				email = resolvedEmail;
+				department = resolvedDepartment;
+				phone = resolvedPhone;
 				const nextBanner = normalizeBanner(detail?.banner);
 				savedBanner = nextBanner;
 				banner = { ...nextBanner };
 			} catch {
-				// Keep current banner if lookup fails
+				// Keep current banner/fields if lookup fails
 			}
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat profil.';
@@ -337,8 +353,26 @@
 				payload.password = parsed.data.password;
 			}
 
-			const updated = await api.put<{ banner?: Partial<ProfileBanner> }>('/api/v1/profile', payload);
+			const updated = await api.put<ZammadUser & { banner?: Partial<ProfileBanner> }>(
+				'/api/v1/profile',
+				payload
+			);
 			newPassword = '';
+			if (updated) {
+				profile = {
+					...profile,
+					firstname: updated.firstname ?? parsed.data.firstname,
+					lastname: updated.lastname ?? parsed.data.lastname,
+					email: updated.email ?? parsed.data.email,
+					department: updated.department ?? parsed.data.department,
+					phone: updated.phone ?? parsed.data.phone
+				};
+				firstname = profile.firstname ?? '';
+				lastname = profile.lastname ?? '';
+				email = profile.email ?? '';
+				department = profile.department ?? '';
+				phone = profile.phone ?? '';
+			}
 			if (updated?.banner) {
 				const nextBanner = normalizeBanner(updated.banner);
 				savedBanner = nextBanner;
@@ -348,7 +382,6 @@
 			}
 			clearHoverCardCache(profile.id);
 			await auth.checkSession();
-			await loadProfile(true);
 			showSuccess('Perubahan profil berhasil disimpan');
 		} catch (err) {
 			errorMessage = err instanceof ApiError ? err.message : 'Gagal menyimpan profil.';
@@ -363,16 +396,16 @@
 </script>
 
 <svelte:head>
-	<title>Profil Saya — {branding.config.app_name}</title>
+	<title>{i18n.t('profile.title')} — {branding.config.app_name}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-5">
 	<!-- Page Heading -->
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h2 class="text-2xl font-bold tracking-tight">Profil Saya</h2>
+			<h2 class="text-2xl font-bold tracking-tight">{i18n.t('profile.title')}</h2>
 			<p class="text-sm text-muted-foreground">
-				Kelola identitas akun, informasi kontak, dan keamanan sesi Anda.
+				{i18n.t('profile.subtitle')}
 			</p>
 		</div>
 	</div>
@@ -580,7 +613,7 @@
 								: 'bg-card'}"
 						>
 							<ImagePlus class="mr-2 size-4 {bannerDark ? 'text-white' : 'text-primary'}" />
-							{uploadingAvatar ? 'Mengunggah...' : 'Ganti Foto'}
+							{uploadingAvatar ? i18n.t('profile.uploading') : i18n.t('profile.changePhoto')}
 						</Button>
 
 						<Button
@@ -593,7 +626,7 @@
 								: 'bg-card'}"
 						>
 							<Palette class="mr-2 size-4 {bannerDark ? 'text-white' : 'text-primary'}" />
-							{showBannerPicker ? 'Tutup Banner' : 'Atur Banner'}
+							{showBannerPicker ? i18n.t('profile.closeBanner') : i18n.t('profile.customizeBanner')}
 						</Button>
 					</div>
 				</div>
@@ -736,16 +769,16 @@
 						<UserCog class="size-4" />
 					</div>
 					<div>
-						<h3 class="text-sm font-semibold text-foreground">Data Pribadi &amp; Kontak</h3>
+						<h3 class="text-sm font-semibold text-foreground">{i18n.t('profile.personalTitle')}</h3>
 						<p class="text-xs text-muted-foreground">
-							Informasi yang ditampilkan kepada rekan tim dan pelanggan pada tiket.
+							{i18n.t('profile.personalDesc')}
 						</p>
 					</div>
 				</div>
 
 				<div class="grid gap-4 @lg:grid-cols-2">
 					<div class="space-y-1.5">
-						<Label for="pf-fn" class="text-xs font-medium">Nama Depan</Label>
+						<Label for="pf-fn" class="text-xs font-medium">{i18n.t('profile.firstName')}</Label>
 						<div class="relative">
 							<UserRound
 								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -753,6 +786,7 @@
 							<Input
 								id="pf-fn"
 								bind:value={firstname}
+								maxlength={10}
 								required
 								disabled={savingProfile}
 								class="pl-9"
@@ -761,18 +795,18 @@
 					</div>
 
 					<div class="space-y-1.5">
-						<Label for="pf-ln" class="text-xs font-medium">Nama Belakang</Label>
+						<Label for="pf-ln" class="text-xs font-medium">{i18n.t('profile.lastName')}</Label>
 						<div class="relative">
 							<UserRound
 								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
 							/>
-							<Input id="pf-ln" bind:value={lastname} disabled={savingProfile} class="pl-9" />
+							<Input id="pf-ln" bind:value={lastname} maxlength={20} disabled={savingProfile} class="pl-9" />
 						</div>
 					</div>
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="pf-em" class="text-xs font-medium">Alamat Email</Label>
+					<Label for="pf-em" class="text-xs font-medium">{i18n.t('profile.email')}</Label>
 					<div class="relative">
 						<Mail
 							class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -781,6 +815,7 @@
 							id="pf-em"
 							type="email"
 							bind:value={email}
+							maxlength={30}
 							required
 							disabled={savingProfile}
 							class="pl-9"
@@ -790,7 +825,7 @@
 
 				<div class="grid gap-4 @lg:grid-cols-2">
 					<div class="space-y-1.5">
-						<Label for="pf-dp" class="text-xs font-medium">Departemen / Unit Kerja</Label>
+						<Label for="pf-dp" class="text-xs font-medium">{i18n.t('profile.department')}</Label>
 						<div class="relative">
 							<Building
 								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -798,6 +833,7 @@
 							<Input
 								id="pf-dp"
 								bind:value={department}
+								maxlength={30}
 								placeholder="Contoh: Divisi Infrastruktur"
 								disabled={savingProfile}
 								class="pl-9"
@@ -806,7 +842,7 @@
 					</div>
 
 					<div class="space-y-1.5">
-						<Label for="pf-ph" class="text-xs font-medium">No. Telepon</Label>
+						<Label for="pf-ph" class="text-xs font-medium">{i18n.t('profile.phone')}</Label>
 						<div class="relative">
 							<Phone
 								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -815,6 +851,12 @@
 								id="pf-ph"
 								type="tel"
 								bind:value={phone}
+								maxlength={16}
+								oninput={(e) => {
+									const cleaned = e.currentTarget.value.replace(/[^0-9+\-\s]/g, '').slice(0, 16);
+									phone = cleaned;
+									e.currentTarget.value = cleaned;
+								}}
 								placeholder="Contoh: 0812..."
 								disabled={savingProfile}
 								class="pl-9"
@@ -834,15 +876,15 @@
 							<KeyRound class="size-4 text-primary" />
 						</div>
 						<div>
-							<h3 class="text-sm font-semibold text-foreground">Keamanan &amp; Kata Sandi</h3>
+							<h3 class="text-sm font-semibold text-foreground">{i18n.t('profile.securityTitle')}</h3>
 							<p class="text-xs text-muted-foreground">
-								Isi hanya jika Anda ingin mengganti kata sandi.
+								{i18n.t('profile.securityDesc')}
 							</p>
 						</div>
 					</div>
 
 					<div class="space-y-1.5">
-						<Label for="pf-pw" class="text-xs font-medium">Kata Sandi Baru</Label>
+						<Label for="pf-pw" class="text-xs font-medium">{i18n.t('profile.newPassword')}</Label>
 						<div class="relative">
 							<Lock
 								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -852,7 +894,7 @@
 								type={showPassword ? 'text' : 'password'}
 								autocomplete="new-password"
 								bind:value={newPassword}
-								placeholder="Biarkan kosong jika tetap"
+								placeholder={i18n.t('profile.keepPasswordPlaceholder')}
 								disabled={savingProfile}
 								class="pr-9 pl-9"
 							/>
@@ -872,7 +914,7 @@
 					</div>
 
 					<div class="space-y-1.5 rounded-xl border bg-background p-3.5 text-xs">
-						<p class="mb-2 text-[11px] font-semibold text-foreground">Syarat Kata Sandi Kuat</p>
+						<p class="mb-2 text-[11px] font-semibold text-foreground">{i18n.t('profile.passwordRulesTitle')}</p>
 						{#each PASSWORD_RULES as rule (rule.key)}
 							{@const passed = newPassword.length > 0 && rule.test(newPassword)}
 							<div class="flex items-center gap-2">
@@ -903,7 +945,7 @@
 							disabled={savingProfile}
 						>
 							<RotateCcw class="mr-1.5 size-3.5" />
-							Batal
+							{i18n.t('common.cancel')}
 						</Button>
 					{/if}
 					<Button
@@ -913,7 +955,7 @@
 						class="min-w-36 font-semibold"
 					>
 						<Save class="mr-2 size-4" />
-						{savingProfile ? 'Menyimpan...' : isDirty ? 'Simpan Perubahan' : 'Tersimpan'}
+						{savingProfile ? i18n.t('common.saving') : isDirty ? i18n.t('common.saveChanges') : i18n.t('common.saved')}
 					</Button>
 				</div>
 			</section>

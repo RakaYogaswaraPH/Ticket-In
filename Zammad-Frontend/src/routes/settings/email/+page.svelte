@@ -11,6 +11,7 @@
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
 	import { Mail, RefreshCw, AlertCircle, Plus, Trash2, X, Send } from '@lucide/svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 
 	interface EmailChannelAsset {
 		id: number;
@@ -244,7 +245,9 @@
 		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Email Channels</h2>
 			<p class="text-sm text-muted-foreground">
-				Kelola akun email tiket (IMAP/SMTP) dan pengiriman notifikasi sistem.
+				{i18n.locale === 'id'
+					? 'Kelola akun email tiket (IMAP/SMTP) dan pengiriman notifikasi sistem.'
+					: 'Manage ticket email accounts (IMAP/SMTP) and system notifications.'}
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -275,7 +278,7 @@
 		<Card.Header class="pb-3">
 			<Card.Title class="text-base">Email Notification Outbound</Card.Title>
 			<Card.Description>
-				Pengirim notifikasi sistem: <span class="font-mono">{notificationSender || '-'}</span>
+				{i18n.locale === 'id' ? 'Pengirim notifikasi sistem:' : 'System notification sender:'} <span class="font-mono">{notificationSender || '-'}</span>
 			</Card.Description>
 		</Card.Header>
 		<Card.Content>
@@ -297,7 +300,7 @@
 								</span>
 							{/if}
 						</div>
-						<Badge variant="default">Aktif</Badge>
+						<Badge variant="default">{i18n.locale === 'id' ? 'Aktif' : 'Active'}</Badge>
 					</div>
 				{/each}
 			{/if}
@@ -307,7 +310,7 @@
 	<!-- Email Accounts (IMAP + SMTP) -->
 	<Card.Root>
 		<Card.Header class="pb-3">
-			<Card.Title class="text-base">Email Accounts (Tiket Masuk &amp; Balasan)</Card.Title>
+			<Card.Title class="text-base">{i18n.locale === 'id' ? 'Email Accounts (Tiket Masuk & Balasan)' : 'Email Accounts (Incoming & Replies)'}</Card.Title>
 		</Card.Header>
 		<Card.Content>
 			{#if loading}
@@ -319,7 +322,7 @@
 			{:else if accounts.length === 0}
 				<div class="flex flex-col items-center gap-2 py-10 text-center">
 					<Mail class="size-9 text-muted-foreground" />
-					<p class="text-sm font-medium">Belum ada akun Email terhubung</p>
+					<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada akun Email terhubung' : 'No email accounts connected yet'}</p>
 					<p class="text-xs text-muted-foreground">
 						Klik <strong>Add Email Account</strong> untuk menghubungkan kotak masuk IMAP &amp; pengiriman SMTP.
 					</p>

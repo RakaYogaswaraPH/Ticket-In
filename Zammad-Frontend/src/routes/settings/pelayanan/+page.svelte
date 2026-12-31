@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api/client.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { toast } from '#lib/stores/toast.svelte.js';
 	import type { SopBarColor, SopConfig } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -226,9 +227,11 @@
 	<!-- Header -->
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h2 class="text-xl font-bold tracking-tight">Pelayanan (SOP Waktu)</h2>
+			<h2 class="text-xl font-bold tracking-tight">{i18n.locale === 'id' ? 'Pelayanan (SOP Waktu)' : 'Service Time (SOP Targets)'}</h2>
 			<p class="text-sm text-muted-foreground">
-				Atur target utama dan kategori durasi pengerjaan (1–5 kategori) untuk laporan Waktu Pelayanan.
+				{i18n.locale === 'id'
+					? 'Atur target utama dan kategori durasi pengerjaan (1–5 kategori) untuk laporan Waktu Pelayanan.'
+					: 'Configure the primary target and resolution duration categories (1–5) for Service Time reports.'}
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -239,11 +242,11 @@
 				onclick={handleReset}
 			>
 				<RotateCcw class="mr-1.5 size-3.5" />
-				{resetting ? 'Mereset...' : 'Reset Default'}
+				{resetting ? i18n.t('common.resetting') : i18n.t('common.resetDefault')}
 			</Button>
 			<Button size="sm" disabled={loading || saving || !isDirty} onclick={handleSave}>
 				<Save class="mr-1.5 size-3.5" />
-				{saving ? 'Menyimpan...' : isDirty ? 'Simpan Perubahan' : 'Tersimpan'}
+				{saving ? i18n.t('common.saving') : isDirty ? i18n.t('common.saveChanges') : i18n.t('common.saved')}
 			</Button>
 		</div>
 	</div>
@@ -271,16 +274,18 @@
 			<Card.Header class="pb-3">
 				<Card.Title class="flex items-center gap-2 text-sm font-semibold">
 					<Clock class="size-4 text-primary" />
-					Target Utama Tingkat Pelayanan
+					{i18n.locale === 'id' ? 'Target Utama Tingkat Pelayanan' : 'Primary Service Level Target'}
 				</Card.Title>
 				<Card.Description class="text-xs">
-					Digunakan untuk menghitung persentase kepatuhan pada kartu <strong>Tingkat Pelayanan</strong> di halaman Waktu Pelayanan.
+					{i18n.locale === 'id'
+						? 'Digunakan untuk menghitung persentase kepatuhan pada kartu Tingkat Pelayanan di halaman Waktu Pelayanan.'
+						: 'Used to calculate the compliance percentage on the Service Level card in Service Time reports.'}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<div class="flex flex-wrap items-end gap-3">
 					<div class="w-28 space-y-1.5">
-						<Label for="sop-target-val" class="text-xs">Batas Waktu</Label>
+						<Label for="sop-target-val" class="text-xs">{i18n.locale === 'id' ? 'Batas Waktu' : 'Time Limit'}</Label>
 						<Input
 							id="sop-target-val"
 							type="number"
@@ -290,19 +295,19 @@
 						/>
 					</div>
 					<div class="w-36 space-y-1.5">
-						<Label for="sop-target-unit" class="text-xs">Satuan</Label>
+						<Label for="sop-target-unit" class="text-xs">{i18n.locale === 'id' ? 'Satuan' : 'Unit'}</Label>
 						<select
 							id="sop-target-unit"
 							bind:value={targetUnit}
 							class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
 						>
-							<option value="minutes">Menit</option>
-							<option value="hours">Jam</option>
-							<option value="days">Hari</option>
+							<option value="minutes">{i18n.locale === 'id' ? 'Menit' : 'Minutes'}</option>
+							<option value="hours">{i18n.locale === 'id' ? 'Jam' : 'Hours'}</option>
+							<option value="days">{i18n.locale === 'id' ? 'Hari' : 'Days'}</option>
 						</select>
 					</div>
 					<Badge variant="outline" class="h-9 px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-						Label Kartu: Tingkat Pelayanan ({previewTargetLabel})
+						{i18n.locale === 'id' ? 'Label Kartu: Tingkat Pelayanan' : 'Card Label: Service Level'} ({previewTargetLabel})
 					</Badge>
 				</div>
 			</Card.Content>
@@ -314,10 +319,12 @@
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
 						<Card.Title class="text-sm font-semibold">
-							Kategori Durasi Pengerjaan ({categories.length}/5)
+							{i18n.locale === 'id' ? 'Kategori Durasi Pengerjaan' : 'Resolution Duration Categories'} ({categories.length}/5)
 						</Card.Title>
 						<Card.Description class="text-xs">
-							Otomatis diurutkan dari durasi tercepat ke terlama saat disimpan. Minimal 1, maksimal 5 kategori.
+							{i18n.locale === 'id'
+								? 'Otomatis diurutkan dari durasi tercepat ke terlama saat disimpan. Minimal 1, maksimal 5 kategori.'
+								: 'Automatically sorted from shortest to longest when saved. Minimum 1, maximum 5 categories.'}
 						</Card.Description>
 					</div>
 					<Button
@@ -328,7 +335,7 @@
 						onclick={addCategory}
 					>
 						<Plus class="mr-1.5 size-3.5" />
-						Tambah Kategori
+						{i18n.locale === 'id' ? 'Tambah Kategori' : 'Add Category'}
 					</Button>
 				</div>
 			</Card.Header>
@@ -337,7 +344,7 @@
 					<div class="grid gap-3 rounded-xl border bg-muted/20 p-3.5 @xl:grid-cols-[1fr_110px_110px_140px_auto] @xl:items-end">
 						<div class="space-y-1.5">
 							<Label for="cat-label-{cat.uid}" class="text-xs">
-								Label Kategori #{idx + 1}
+								{i18n.locale === 'id' ? 'Label Kategori' : 'Category Label'} #{idx + 1}
 							</Label>
 							<Input
 								id="cat-label-{cat.uid}"
@@ -348,7 +355,7 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<Label for="cat-val-{cat.uid}" class="text-xs">Batas Maks.</Label>
+							<Label for="cat-val-{cat.uid}" class="text-xs">{i18n.locale === 'id' ? 'Batas Maks.' : 'Max Limit'}</Label>
 							<Input
 								id="cat-val-{cat.uid}"
 								type="number"
@@ -360,7 +367,7 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<Label for="cat-unit-{cat.uid}" class="text-xs">Satuan</Label>
+							<Label for="cat-unit-{cat.uid}" class="text-xs">{i18n.locale === 'id' ? 'Satuan' : 'Unit'}</Label>
 							<select
 								id="cat-unit-{cat.uid}"
 								disabled={cat.unbounded}
@@ -374,7 +381,7 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<Label for="cat-color-{cat.uid}" class="text-xs">Warna Bar</Label>
+							<Label for="cat-color-{cat.uid}" class="text-xs">{i18n.locale === 'id' ? 'Warna Bar' : 'Bar Color'}</Label>
 							<select
 								id="cat-color-{cat.uid}"
 								bind:value={cat.color}
@@ -397,7 +404,7 @@
 									onchange={(e) => toggleUnbounded(cat.uid, (e.currentTarget as HTMLInputElement).checked)}
 									class="accent-primary"
 								/>
-								<span>Tanpa batas</span>
+								<span>{i18n.locale === 'id' ? 'Tanpa batas' : 'No limit'}</span>
 							</label>
 							<Button
 								type="button"
@@ -405,7 +412,7 @@
 								size="icon"
 								disabled={categories.length <= 1}
 								onclick={() => removeCategory(cat.uid)}
-								title="Hapus kategori"
+								title={i18n.locale === 'id' ? 'Hapus kategori' : 'Delete category'}
 								class="size-8 text-muted-foreground hover:text-destructive"
 							>
 								<Trash2 class="size-3.5" />
@@ -419,7 +426,7 @@
 		<!-- 3. Live Preview -->
 		<Card.Root>
 			<Card.Header class="pb-3">
-				<Card.Title class="text-sm font-semibold">Pratinjau Distribusi Durasi Pengerjaan</Card.Title>
+				<Card.Title class="text-sm font-semibold">{i18n.locale === 'id' ? 'Pratinjau Durasi Pengerjaan' : 'Duration Preview'}</Card.Title>
 			</Card.Header>
 			<Card.Content class="space-y-3">
 				{#each categories as cat, idx (cat.uid)}

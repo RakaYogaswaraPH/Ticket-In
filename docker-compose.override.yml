@@ -10,46 +10,53 @@
 # =============================================================================
 
 x-custom-backend: &custom-backend
+  environment:
+    SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   volumes:
-    # Controllers (selective per-file mounts)
-    - ../Zammad-Backend/app/controllers/activity_stream_controller.rb:/opt/zammad/app/controllers/activity_stream_controller.rb:z
-    - ../Zammad-Backend/app/controllers/channels_telegram_controller.rb:/opt/zammad/app/controllers/channels_telegram_controller.rb:z
-    - ../Zammad-Backend/app/controllers/custom_profile_controller.rb:/opt/zammad/app/controllers/custom_profile_controller.rb:z
-    - ../Zammad-Backend/app/controllers/permissions_controller.rb:/opt/zammad/app/controllers/permissions_controller.rb:z
-    - ../Zammad-Backend/app/controllers/sla_reports_controller.rb:/opt/zammad/app/controllers/sla_reports_controller.rb:z
-    - ../Zammad-Backend/app/controllers/ticket_open_count_controller.rb:/opt/zammad/app/controllers/ticket_open_count_controller.rb:z
-    - ../Zammad-Backend/app/controllers/ticket_ratings_controller.rb:/opt/zammad/app/controllers/ticket_ratings_controller.rb:z
+    # Controllers (selective per-file mounts, read-only)
+    - ../Zammad-Backend/app/controllers/activity_stream_controller.rb:/opt/zammad/app/controllers/activity_stream_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/ai_chat_controller.rb:/opt/zammad/app/controllers/ai_chat_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/channels_telegram_controller.rb:/opt/zammad/app/controllers/channels_telegram_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/custom_profile_controller.rb:/opt/zammad/app/controllers/custom_profile_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/permissions_controller.rb:/opt/zammad/app/controllers/permissions_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/sla_reports_controller.rb:/opt/zammad/app/controllers/sla_reports_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/ticket_open_count_controller.rb:/opt/zammad/app/controllers/ticket_open_count_controller.rb:ro,z
+    - ../Zammad-Backend/app/controllers/ticket_ratings_controller.rb:/opt/zammad/app/controllers/ticket_ratings_controller.rb:ro,z
 
     # Models & Concerns
-    - ../Zammad-Backend/app/models/ticket_rating.rb:/opt/zammad/app/models/ticket_rating.rb:z
-    - ../Zammad-Backend/app/models/ticket/sets_close_time.rb:/opt/zammad/app/models/ticket/sets_close_time.rb:z
-    - ../Zammad-Backend/app/models/ticket/triggers_rating.rb:/opt/zammad/app/models/ticket/triggers_rating.rb:z
+    - ../Zammad-Backend/app/models/ticket_rating.rb:/opt/zammad/app/models/ticket_rating.rb:ro,z
+    - ../Zammad-Backend/app/models/ticket/sets_close_time.rb:/opt/zammad/app/models/ticket/sets_close_time.rb:ro,z
+    - ../Zammad-Backend/app/models/ticket/triggers_rating.rb:/opt/zammad/app/models/ticket/triggers_rating.rb:ro,z
 
     # Policies
-    - ../Zammad-Backend/app/policies/controllers/permissions_controller_policy.rb:/opt/zammad/app/policies/controllers/permissions_controller_policy.rb:z
-    - ../Zammad-Backend/app/policies/controllers/sla_reports_controller_policy.rb:/opt/zammad/app/policies/controllers/sla_reports_controller_policy.rb:z
-    - ../Zammad-Backend/app/policies/controllers/ticket_open_count_controller_policy.rb:/opt/zammad/app/policies/controllers/ticket_open_count_controller_policy.rb:z
-    - ../Zammad-Backend/app/policies/controllers/ticket_ratings_controller_policy.rb:/opt/zammad/app/policies/controllers/ticket_ratings_controller_policy.rb:z
+    - ../Zammad-Backend/app/policies/controllers/ai_chat_controller_policy.rb:/opt/zammad/app/policies/controllers/ai_chat_controller_policy.rb:ro,z
+    - ../Zammad-Backend/app/policies/controllers/permissions_controller_policy.rb:/opt/zammad/app/policies/controllers/permissions_controller_policy.rb:ro,z
+    - ../Zammad-Backend/app/policies/controllers/sla_reports_controller_policy.rb:/opt/zammad/app/policies/controllers/sla_reports_controller_policy.rb:ro,z
+    - ../Zammad-Backend/app/policies/controllers/ticket_open_count_controller_policy.rb:/opt/zammad/app/policies/controllers/ticket_open_count_controller_policy.rb:ro,z
+    - ../Zammad-Backend/app/policies/controllers/ticket_ratings_controller_policy.rb:/opt/zammad/app/policies/controllers/ticket_ratings_controller_policy.rb:ro,z
 
     # Initializer Hooks & Custom Routes
-    - ../Zammad-Backend/config/initializers/brisk_hooks.rb:/opt/zammad/config/initializers/brisk_hooks.rb:z
-    - ../Zammad-Backend/config/routes/custom_profile.rb:/opt/zammad/config/routes/custom_profile.rb:z
-    - ../Zammad-Backend/config/routes/permissions.rb:/opt/zammad/config/routes/permissions.rb:z
-    - ../Zammad-Backend/config/routes/sla_reports.rb:/opt/zammad/config/routes/sla_reports.rb:z
-    - ../Zammad-Backend/config/routes/ticket_open_count.rb:/opt/zammad/config/routes/ticket_open_count.rb:z
-    - ../Zammad-Backend/config/routes/ticket_ratings.rb:/opt/zammad/config/routes/ticket_ratings.rb:z
+    - ../Zammad-Backend/config/initializers/brisk_hooks.rb:/opt/zammad/config/initializers/brisk_hooks.rb:ro,z
+    - ../Zammad-Backend/config/routes/ai_chat.rb:/opt/zammad/config/routes/ai_chat.rb:ro,z
+    - ../Zammad-Backend/config/routes/custom_profile.rb:/opt/zammad/config/routes/custom_profile.rb:ro,z
+    - ../Zammad-Backend/config/routes/permissions.rb:/opt/zammad/config/routes/permissions.rb:ro,z
+    - ../Zammad-Backend/config/routes/sla_reports.rb:/opt/zammad/config/routes/sla_reports.rb:ro,z
+    - ../Zammad-Backend/config/routes/ticket_open_count.rb:/opt/zammad/config/routes/ticket_open_count.rb:ro,z
+    - ../Zammad-Backend/config/routes/ticket_ratings.rb:/opt/zammad/config/routes/ticket_ratings.rb:ro,z
 
     # Custom Migrations (per-file only, never overwrite db/migrate directory)
-    - ../Zammad-Backend/db/migrate/20261019100000_create_ticket_ratings.rb:/opt/zammad/db/migrate/20261019100000_create_ticket_ratings.rb:z
+    - ../Zammad-Backend/db/migrate/20261019100000_create_ticket_ratings.rb:/opt/zammad/db/migrate/20261019100000_create_ticket_ratings.rb:ro,z
 
     # Lib Modules & Middleware
-    - ../Zammad-Backend/lib/rack/middleware/secure_context.rb:/opt/zammad/lib/rack/middleware/secure_context.rb:z
-    - ../Zammad-Backend/lib/stats/ticket_escalation.rb:/opt/zammad/lib/stats/ticket_escalation.rb:z
-    - ../Zammad-Backend/lib/stats/ticket_in_process.rb:/opt/zammad/lib/stats/ticket_in_process.rb:z
-    - ../Zammad-Backend/lib/stats/ticket_load_measure.rb:/opt/zammad/lib/stats/ticket_load_measure.rb:z
-    - ../Zammad-Backend/lib/stats/ticket_reopen.rb:/opt/zammad/lib/stats/ticket_reopen.rb:z
-    - ../Zammad-Backend/lib/telegram_rating_handler.rb:/opt/zammad/lib/telegram_rating_handler.rb:z
-    - ../Zammad-Backend/lib/single_session_enforcement.rb:/opt/zammad/lib/single_session_enforcement.rb:z
+    - ../Zammad-Backend/lib/rack/middleware/secure_context.rb:/opt/zammad/lib/rack/middleware/secure_context.rb:ro,z
+    - ../Zammad-Backend/lib/stats/ticket_escalation.rb:/opt/zammad/lib/stats/ticket_escalation.rb:ro,z
+    - ../Zammad-Backend/lib/stats/ticket_in_process.rb:/opt/zammad/lib/stats/ticket_in_process.rb:ro,z
+    - ../Zammad-Backend/lib/stats/ticket_load_measure.rb:/opt/zammad/lib/stats/ticket_load_measure.rb:ro,z
+    - ../Zammad-Backend/lib/stats/ticket_reopen.rb:/opt/zammad/lib/stats/ticket_reopen.rb:ro,z
+    - ../Zammad-Backend/lib/telegram_rating_handler.rb:/opt/zammad/lib/telegram_rating_handler.rb:ro,z
+    - ../Zammad-Backend/lib/single_session_enforcement.rb:/opt/zammad/lib/single_session_enforcement.rb:ro,z
 
 services:
   zammad-railsserver:
@@ -73,6 +80,10 @@ services:
       dockerfile: Dockerfile
     image: brisk-zammad-frontend:local
     restart: ${RESTART:-always}
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      ENABLE_HSTS: ${ENABLE_HSTS:-false}
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:

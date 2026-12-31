@@ -4,13 +4,16 @@ require 'net/http'
 require 'uri'
 require 'json'
 require 'securerandom'
+require 'resolv'
+require 'ipaddr'
 
 class AIChatController < ApplicationController
   prepend_before_action :authentication_check
   before_action :authorize_admin!, only: %i[admin_show admin_update admin_test]
 
-  SETTING_NAME       = 'brisk_ai_assistant'.freeze
-  PENDING_ACTION_TTL = 15.minutes
+  SETTING_NAME         = 'brisk_ai_assistant'.freeze
+  PENDING_ACTION_TTL   = 15.minutes
+  ENCRYPTED_KEY_PREFIX = 'enc:v1:'.freeze
 
   DEFAULT_CONFIG = {
     'enabled'         => false,
@@ -57,7 +60,6 @@ class AIChatController < ApplicationController
       temperature:     cfg['temperature'].to_f,
       allow_customers: cfg['allow_customers'] != false,
       enable_actions:  cfg['enable_actions'] != false,
-      api_key:         raw_key,
       has_api_key:     raw_key.present?,
       api_key_masked:  mask_key(raw_key),
     }, status: :ok
@@ -84,9 +86,13 @@ class AIChatController < ApplicationController
       next_cfg['temperature'] = [[temp, 0.0].max, 1.5].min.round(2)
     end
 
+    if next_cfg['base_url'].present?
+      validate_ai_endpoint_url!(next_cfg['base_url'])
+    end
+
     if ActiveModel::Type::Boolean.new.cast(input['clear_api_key'])
       next_cfg['api_key'] = ''
-    elsif input.key?('api_key')
+    elsif input['api_key'].to_s.strip.present?
       next_cfg['api_key'] = input['api_key'].to_s.strip
     end
 
@@ -95,10 +101,11 @@ class AIChatController < ApplicationController
     render json: {
       success:        true,
       message:        'Konfigurasi Asisten AI berhasil disimpan.',
-      api_key:        next_cfg['api_key'],
       has_api_key:    next_cfg['api_key'].present?,
       api_key_masked: mask_key(next_cfg['api_key']),
     }, status: :ok
+  rescue Exceptions::UnprocessableContent => e
+    render json: { error: e.message }, status: :unprocessable_entity
   end
 
   # POST /api/v1/ai_chat/admin/test
@@ -107,13 +114,24 @@ class AIChatController < ApplicationController
     input = params[:config].is_a?(ActionController::Parameters) ? params[:config].to_unsafe_h : params.to_unsafe_h
 
     test_cfg = current.dup
-    test_cfg['base_url'] = normalize_base_url(input['base_url']) if input['base_url'].present?
+    new_base_url = input['base_url'].present? ? normalize_base_url(input['base_url']) : nil
+    base_url_changed = new_base_url.present? && new_base_url != current['base_url']
+
+    test_cfg['base_url'] = new_base_url if new_base_url.present?
     test_cfg['model']    = input['model'].to_s.strip if input['model'].present?
-    test_cfg['api_key']  = input['api_key'].to_s.strip if input['api_key'].to_s.strip.present?
+
+    if input['api_key'].to_s.strip.present?
+      test_cfg['api_key'] = input['api_key'].to_s.strip
+    elsif base_url_changed
+      # Never send the stored API key to an unsaved/different endpoint URL
+      test_cfg['api_key'] = ''
+    end
 
     if test_cfg['base_url'].blank? || test_cfg['model'].blank?
       return render json: { error: 'Base URL dan nama Model wajib diisi sebelum pengujian.' }, status: :unprocessable_entity
     end
+
+    validate_ai_endpoint_url!(test_cfg['base_url'])
 
     if test_cfg['api_key'].blank? && !local_endpoint?(test_cfg['base_url'])
       return render json: { error: 'API Key belum diisi.' }, status: :unprocessable_entity
@@ -136,7 +154,10 @@ class AIChatController < ApplicationController
       model:      test_cfg['model'],
       reply:      res[:content],
     }, status: :ok
+  rescue Exceptions::UnprocessableContent => e
+    render json: { error: e.message }, status: :unprocessable_entity
   rescue => e
+    Rails.logger.error("[AIChatController#admin_test] #{e.class}: #{e.message}")
     render json: { error: e.message }, status: :bad_gateway
   end
 
@@ -487,8 +508,11 @@ class AIChatController < ApplicationController
   end
 
   def accessible_tickets_scope
-    if staff_user?
+    if admin_user?
       Ticket.all
+    elsif staff_user?
+      group_ids = current_user.respond_to?(:group_ids_access) ? current_user.group_ids_access('read') : []
+      Ticket.where(group_id: group_ids)
     else
       Ticket.where(customer_id: current_user.id)
     end
@@ -525,7 +549,7 @@ class AIChatController < ApplicationController
   def run_search_tickets_tool(args)
     return 'Akses ditolak.' unless staff_user?
 
-    scope = Ticket.includes(:state, :priority, :group, :customer, :owner)
+    scope = accessible_tickets_scope.includes(:state, :priority, :group, :customer, :owner)
     q = args['query'].to_s.strip.sub(/\A#/, '')
     status = args['status'].to_s.strip.downcase
 
@@ -555,6 +579,8 @@ class AIChatController < ApplicationController
   def run_ticket_detail_tool(args)
     ticket, err = resolve_ticket_reference(args['ticket_number'])
     return err if ticket.nil?
+
+    authorize!(ticket, :show?)
 
     articles_scope = Ticket::Article.where(ticket_id: ticket.id).order(created_at: :asc)
     articles_scope = articles_scope.where(internal: false) unless staff_user?
@@ -808,6 +834,7 @@ class AIChatController < ApplicationController
 
       ticket = Ticket.find_by(id: stored[:ticket_id])
       raise Exceptions::UnprocessableContent, 'Tiket tidak ditemukan.' unless ticket
+      authorize!(ticket, :update?)
 
       closed_state = Ticket::State.find_by!(name: 'closed')
 
@@ -839,8 +866,14 @@ class AIChatController < ApplicationController
 
       ticket = Ticket.find_by(id: stored[:ticket_id])
       raise Exceptions::UnprocessableContent, 'Tiket tidak ditemukan.' unless ticket
+      authorize!(ticket, :update?)
 
       changes = (stored[:changes] || {}).symbolize_keys.slice(:state_id, :priority_id, :group_id, :owner_id)
+      if changes[:group_id].present? && !admin_user?
+        unless current_user.respond_to?(:group_access?) && current_user.group_access?(changes[:group_id], 'change')
+          raise Exceptions::Forbidden, 'Anda tidak memiliki akses untuk memindahkan tiket ke group tujuan tersebut.'
+        end
+      end
       ActiveRecord::Base.transaction do
         changes.each { |k, v| ticket.public_send("#{k}=", v) }
         closed_state = Ticket::State.find_by(name: 'closed')
@@ -861,7 +894,10 @@ class AIChatController < ApplicationController
       ticket = Ticket.find_by(id: stored[:ticket_id])
       raise Exceptions::UnprocessableContent, 'Tiket tidak ditemukan.' unless ticket
 
-      if !staff_user? && ticket.customer_id != current_user.id
+      authorize!(ticket, :show?)
+      if staff_user? && !admin_user?
+        authorize!(ticket, :update?)
+      elsif !staff_user? && ticket.customer_id != current_user.id
         raise Exceptions::Forbidden, 'Anda tidak memiliki akses ke tiket ini.'
       end
 
@@ -996,18 +1032,23 @@ class AIChatController < ApplicationController
   def load_config
     raw = Setting.get(SETTING_NAME)
     stored = raw.is_a?(Hash) ? raw.stringify_keys : {}
-    DEFAULT_CONFIG.merge(stored)
+    cfg = DEFAULT_CONFIG.merge(stored)
+    cfg['api_key'] = decrypt_api_key(cfg['api_key'])
+    cfg
   rescue
     DEFAULT_CONFIG.dup
   end
 
   def save_config!(cfg)
+    to_store = cfg.dup
+    to_store['api_key'] = encrypt_api_key(to_store['api_key']) if to_store['api_key'].present?
+
     setting = Setting.find_by(name: SETTING_NAME)
     if setting
-      setting.state_current = { value: cfg }
+      setting.state_current = { value: to_store }
       setting.skip_validate = true
       setting.save!
-      Setting.set(SETTING_NAME, cfg)
+      Setting.set(SETTING_NAME, to_store)
     else
       s = Setting.new(
         title:         'AI Assistant Configuration',
@@ -1016,13 +1057,90 @@ class AIChatController < ApplicationController
         description:   'Configuration for the floating AI chatbot widget (OpenAI-compatible endpoint).',
         options:       {},
         state_initial: { value: DEFAULT_CONFIG },
-        state_current: { value: cfg },
+        state_current: { value: to_store },
         preferences:   { permission: ['admin'] },
         frontend:      false
       )
       s.skip_validate = true
       s.save!
     end
+  end
+
+  def api_key_encryptor
+    secret = Rails.application.secret_key_base.to_s
+    raise 'secret_key_base tidak tersedia untuk enkripsi API key.' if secret.blank?
+
+    key = ActiveSupport::KeyGenerator.new(secret).generate_key('brisk_ai_api_key_v1', 32)
+    ActiveSupport::MessageEncryptor.new(key)
+  end
+
+  def encrypt_api_key(plain)
+    value = plain.to_s.strip
+    return '' if value.blank?
+    return value if value.start_with?(ENCRYPTED_KEY_PREFIX)
+
+    "#{ENCRYPTED_KEY_PREFIX}#{api_key_encryptor.encrypt_and_sign(value)}"
+  end
+
+  def decrypt_api_key(stored)
+    value = stored.to_s
+    return '' if value.blank?
+    return value unless value.start_with?(ENCRYPTED_KEY_PREFIX)
+
+    api_key_encryptor.decrypt_and_verify(value.delete_prefix(ENCRYPTED_KEY_PREFIX)).to_s
+  rescue ActiveSupport::MessageEncryptor::InvalidMessage, ActiveSupport::MessageVerifier::InvalidSignature
+    ''
+  end
+
+  def validate_ai_endpoint_url!(raw_url)
+    uri = URI.parse(raw_url.to_s.strip)
+    host = uri.host.to_s.downcase
+    raise Exceptions::UnprocessableContent, 'Base URL endpoint AI tidak valid.' if host.blank?
+
+    allowed_hosts = ENV['BRISK_AI_ALLOWED_HOSTS'].to_s.split(',').map { |h| h.strip.downcase }.reject(&:blank?)
+    if allowed_hosts.include?(host)
+      unless %w[http https].include?(uri.scheme)
+        raise Exceptions::UnprocessableContent, 'Skema URL endpoint AI harus http atau https.'
+      end
+      return true
+    end
+
+    unless uri.scheme == 'https'
+      raise Exceptions::UnprocessableContent, 'Base URL endpoint AI publik wajib menggunakan HTTPS. Untuk host lokal, daftarkan melalui BRISK_AI_ALLOWED_HOSTS.'
+    end
+
+    addresses = begin
+      [IPAddr.new(host)]
+    rescue IPAddr::InvalidAddressError
+      Resolv.getaddresses(host).filter_map do |addr|
+        IPAddr.new(addr) rescue nil
+      end
+    end
+
+    if addresses.empty?
+      raise Exceptions::UnprocessableContent, 'Host endpoint AI tidak dapat di-resolve.'
+    end
+
+    blocked_ranges = [
+      IPAddr.new('0.0.0.0/8'),
+      IPAddr.new('127.0.0.0/8'),
+      IPAddr.new('10.0.0.0/8'),
+      IPAddr.new('172.16.0.0/12'),
+      IPAddr.new('192.168.0.0/16'),
+      IPAddr.new('169.254.0.0/16'),
+      IPAddr.new('::1/128'),
+      IPAddr.new('::/128'),
+      IPAddr.new('fc00::/7'),
+      IPAddr.new('fe80::/10')
+    ]
+
+    if addresses.any? { |ip| blocked_ranges.any? { |range| range.include?(ip) } }
+      raise Exceptions::UnprocessableContent, 'Base URL endpoint AI tidak diizinkan mengarah ke alamat IP privat, loopback, atau metadata internal.'
+    end
+
+    true
+  rescue URI::InvalidURIError
+    raise Exceptions::UnprocessableContent, 'Format Base URL endpoint AI tidak valid.'
   end
 
   def normalize_base_url(raw)
@@ -1045,6 +1163,11 @@ class AIChatController < ApplicationController
     return '****' if key.length <= 8
 
     "#{key[0, 4]}••••#{key[-4, 4]}"
+  end
+
+  def admin_user?
+    current_user.roles.where(name: 'Admin').any? ||
+      (current_user.respond_to?(:permissions?) && current_user.permissions?('admin'))
   end
 
   def staff_user?
@@ -1085,14 +1208,15 @@ class AIChatController < ApplicationController
     end
 
     if staff_user?
-      role_label = current_user.roles.where(name: 'Admin').any? ? 'Admin' : 'Agent'
-      state_counts = Ticket.joins(:state).group('ticket_states.name').count
+      role_label = admin_user? ? 'Admin' : 'Agent'
+      scoped_tickets = accessible_tickets_scope
+      state_counts = scoped_tickets.joins(:state).group('ticket_states.name').count
       total_count  = state_counts.values.sum
       closed_count = state_counts['closed'].to_i
       open_count   = total_count - closed_count
       groups_list  = Group.where(active: true).pluck(:name).join(', ')
 
-      recent_tickets = Ticket.includes(:state, :priority, :group, :customer, :owner)
+      recent_tickets = scoped_tickets.includes(:state, :priority, :group, :customer, :owner)
                              .order(updated_at: :desc)
                              .limit(10)
                              .map do |t|
@@ -1147,6 +1271,7 @@ class AIChatController < ApplicationController
   end
 
   def call_openai_compatible(cfg, messages, max_tokens: 800, tools: nil, retried_without_tools: false)
+    validate_ai_endpoint_url!(cfg['base_url'])
     endpoint = "#{normalize_base_url(cfg['base_url'])}/chat/completions"
     uri = URI.parse(endpoint)
 
@@ -1244,7 +1369,8 @@ class AIChatController < ApplicationController
       tool_calls:  parsed_tool_calls,
     }
   rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError => e
-    raise "Tidak dapat terhubung ke endpoint AI (#{uri&.host}:#{uri&.port}): #{e.message}"
+    Rails.logger.warn("[AIChatController] connection error to #{uri&.host}:#{uri&.port}: #{e.class}: #{e.message}")
+    raise 'Tidak dapat terhubung ke endpoint AI. Periksa URL dan koneksi jaringan.'
   rescue Net::OpenTimeout, Net::ReadTimeout
     raise 'Waktu tunggu respon dari endpoint AI habis (timeout).'
   end

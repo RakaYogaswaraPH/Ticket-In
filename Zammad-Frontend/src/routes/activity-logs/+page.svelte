@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -76,7 +77,7 @@
 				icon: LogIn,
 				boxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
 				badgeClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-				typeLabel: 'Sesi Masuk'
+				typeLabel: i18n.locale === 'id' ? 'Sesi Masuk' : 'Sign In'
 			};
 		}
 		if (obj.includes('article') || t.includes('note')) {
@@ -84,7 +85,7 @@
 				icon: MessageSquareText,
 				boxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400',
 				badgeClass: 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-				typeLabel: 'Balasan Tiket'
+				typeLabel: i18n.locale === 'id' ? 'Balasan Tiket' : 'Ticket Reply'
 			};
 		}
 		if (obj.includes('ticket') && t === 'create') {
@@ -92,7 +93,7 @@
 				icon: TicketPlus,
 				boxClass: 'border-primary/25 bg-accent text-primary',
 				badgeClass: 'border-primary/25 bg-accent text-accent-foreground',
-				typeLabel: 'Tiket Baru'
+				typeLabel: i18n.locale === 'id' ? 'Tiket Baru' : 'New Ticket'
 			};
 		}
 		if (obj.includes('ticket')) {
@@ -100,14 +101,28 @@
 				icon: TicketCheck,
 				boxClass: 'border-border bg-muted/60 text-foreground/80',
 				badgeClass: 'border-border bg-muted/60 text-foreground/80',
-				typeLabel: t === 'update' ? 'Tiket Diperbarui' : item.type || 'Tiket'
+				typeLabel:
+					t === 'update'
+						? i18n.locale === 'id'
+							? 'Tiket Diperbarui'
+							: 'Ticket Updated'
+						: item.type || (i18n.locale === 'id' ? 'Tiket' : 'Ticket')
 			};
 		}
 		return {
 			icon: UserCog,
 			boxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400',
 			badgeClass: 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300',
-			typeLabel: t === 'create' ? 'Data Dibuat' : t === 'update' ? 'Data Diperbarui' : item.type || 'Sistem'
+			typeLabel:
+				t === 'create'
+					? i18n.locale === 'id'
+						? 'Data Dibuat'
+						: 'Record Created'
+					: t === 'update'
+						? i18n.locale === 'id'
+							? 'Data Diperbarui'
+							: 'Record Updated'
+						: item.type || (i18n.locale === 'id' ? 'Sistem' : 'System')
 		};
 	}
 
@@ -182,13 +197,13 @@
 		}
 	}
 
-	const categoryTabs: Array<{ id: CategoryFilter; label: string; icon: typeof Layers }> = [
-		{ id: 'all', label: 'Semua', icon: Layers },
-		{ id: 'ticket', label: 'Tiket', icon: Ticket },
-		{ id: 'reply', label: 'Balasan', icon: MessageSquareText },
-		{ id: 'session', label: 'Sesi Masuk', icon: LogIn },
-		{ id: 'system', label: 'Sistem & User', icon: UserCog }
-	];
+	const categoryTabs: Array<{ id: CategoryFilter; label: string; icon: typeof Layers }> = $derived([
+		{ id: 'all', label: i18n.locale === 'id' ? 'Semua' : 'All', icon: Layers },
+		{ id: 'ticket', label: i18n.locale === 'id' ? 'Tiket' : 'Tickets', icon: Ticket },
+		{ id: 'reply', label: i18n.locale === 'id' ? 'Balasan' : 'Replies', icon: MessageSquareText },
+		{ id: 'session', label: i18n.locale === 'id' ? 'Sesi Masuk' : 'Sign Ins', icon: LogIn },
+		{ id: 'system', label: i18n.locale === 'id' ? 'Sistem & User' : 'System & Users', icon: UserCog }
+	]);
 
 	onMount(() => {
 		if (auth.isAgent) {
@@ -201,7 +216,7 @@
 </script>
 
 <svelte:head>
-	<title>Log Aktivitas — {branding.config.app_name}</title>
+	<title>{i18n.t('nav.activityLogs')} — {branding.config.app_name}</title>
 </svelte:head>
 
 {#if successMessage}
@@ -228,10 +243,12 @@
 		<Card.Header>
 			<Card.Title class="flex items-center gap-2 text-destructive">
 				<ShieldAlert class="size-5" />
-				<span>Akses Terbatas</span>
+				<span>{i18n.locale === 'id' ? 'Akses Terbatas' : 'Restricted Access'}</span>
 			</Card.Title>
 			<Card.Description>
-				Halaman Log Aktivitas hanya tersedia untuk Agent dan Administrator.
+				{i18n.locale === 'id'
+					? 'Halaman Log Aktivitas hanya tersedia untuk Agent dan Administrator.'
+					: 'The Activity Logs page is only available to Agents and Administrators.'}
 			</Card.Description>
 		</Card.Header>
 	</Card.Root>
@@ -240,9 +257,11 @@
 		<!-- Header -->
 		<div class="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
 			<div class="min-w-0 flex-1">
-				<h2 class="text-2xl font-bold tracking-tight">Log Aktivitas</h2>
+				<h2 class="text-2xl font-bold tracking-tight">{i18n.t('nav.activityLogs')}</h2>
 				<p class="text-sm text-muted-foreground">
-					Riwayat lengkap kejadian tiket, balasan, sesi masuk pengguna, dan perubahan sistem.
+					{i18n.locale === 'id'
+						? 'Riwayat lengkap kejadian tiket, balasan, sesi masuk pengguna, dan perubahan sistem.'
+						: 'Complete history of ticket events, replies, user sign-ins, and system changes.'}
 				</p>
 			</div>
 
@@ -251,12 +270,12 @@
 					bind:value={limit}
 					onchange={loadLogs}
 					disabled={loading}
-					aria-label="Jumlah log"
+					aria-label={i18n.locale === 'id' ? 'Jumlah log' : 'Log limit'}
 					class="flex h-9 shrink-0 rounded-lg border border-input bg-card px-3 py-1 text-xs font-medium whitespace-nowrap text-foreground"
 				>
-					<option value={50}>50 Log Terakhir</option>
-					<option value={100}>100 Log Terakhir</option>
-					<option value={200}>200 Log Terakhir</option>
+					<option value={50}>{i18n.locale === 'id' ? '50 Log Terakhir' : 'Last 50 Logs'}</option>
+					<option value={100}>{i18n.locale === 'id' ? '100 Log Terakhir' : 'Last 100 Logs'}</option>
+					<option value={200}>{i18n.locale === 'id' ? '200 Log Terakhir' : 'Last 200 Logs'}</option>
 				</select>
 
 				<Button
@@ -267,19 +286,21 @@
 					class="shrink-0 bg-card whitespace-nowrap"
 				>
 					<RefreshCw class="mr-1.5 size-3.5 {loading ? 'animate-spin' : ''}" />
-					Muat Ulang
+					{i18n.t('common.refresh')}
 				</Button>
 
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={activities.length === 0 || clearing}
-					onclick={() => (showClearConfirm = true)}
-					class="shrink-0 bg-card whitespace-nowrap text-muted-foreground hover:border-destructive/40 hover:text-destructive"
-				>
-					<Trash2 class="mr-1.5 size-3.5" />
-					Bersihkan Log
-				</Button>
+				{#if auth.isAdmin}
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={activities.length === 0 || clearing}
+						onclick={() => (showClearConfirm = true)}
+						class="shrink-0 bg-card whitespace-nowrap text-muted-foreground hover:border-destructive/40 hover:text-destructive"
+					>
+						<Trash2 class="mr-1.5 size-3.5" />
+						{i18n.locale === 'id' ? 'Bersihkan Log' : 'Clear Logs'}
+					</Button>
+				{/if}
 			</div>
 		</div>
 
@@ -322,7 +343,7 @@
 				<Input
 					bind:value={search}
 					oninput={() => (currentPage = 1)}
-					placeholder="Cari pengguna, tiket, grup..."
+					placeholder={i18n.locale === 'id' ? 'Cari pengguna, tiket, grup...' : 'Search user, ticket, group...'}
 					class="h-9 bg-background/60 pl-9 text-xs"
 				/>
 			</div>
@@ -347,22 +368,37 @@
 				<div class="flex flex-col items-center justify-center gap-2 py-14 text-center">
 					<Activity class="size-9 text-muted-foreground/45" />
 					<p class="text-sm font-medium text-foreground">
-						{activities.length === 0 ? 'Belum ada log aktivitas' : 'Tidak ada log yang cocok'}
+						{activities.length === 0
+							? i18n.locale === 'id'
+								? 'Belum ada log aktivitas'
+								: 'No activity logs yet'
+							: i18n.locale === 'id'
+								? 'Tidak ada log yang cocok'
+								: 'No matching logs'}
 					</p>
 					<p class="text-xs text-muted-foreground">
 						{activities.length === 0
-							? 'Aktivitas tiket, balasan, dan sesi login akan tercatat otomatis di sini.'
-							: 'Coba ubah filter kategori atau kata kunci pencarian.'}
+							? i18n.locale === 'id'
+								? 'Aktivitas tiket, balasan, dan sesi login akan tercatat otomatis di sini.'
+								: 'Ticket events, replies, and login sessions will be recorded here automatically.'
+							: i18n.locale === 'id'
+								? 'Coba ubah filter kategori atau kata kunci pencarian.'
+								: 'Try adjusting the category filter or search keywords.'}
 					</p>
 				</div>
 			{:else}
 				<div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 text-xs text-muted-foreground">
 					<span>
-						Menampilkan <strong>{(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredActivities.length)}</strong>
-						dari <strong>{filteredActivities.length}</strong> catatan aktivitas
+						{#if i18n.locale === 'id'}
+							Menampilkan <strong>{(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredActivities.length)}</strong>
+							dari <strong>{filteredActivities.length}</strong> catatan aktivitas
+						{:else}
+							Showing <strong>{(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredActivities.length)}</strong>
+							of <strong>{filteredActivities.length}</strong> activity logs
+						{/if}
 					</span>
 					{#if totalPages > 1}
-						<span>Halaman {safePage} dari {totalPages}</span>
+						<span>{i18n.locale === 'id' ? `Halaman ${safePage} dari ${totalPages}` : `Page ${safePage} of ${totalPages}`}</span>
 					{/if}
 				</div>
 
@@ -387,7 +423,7 @@
 												class="inline-flex items-center gap-1 truncate text-sm font-semibold text-foreground hover:text-primary"
 											>
 												<span class="truncate">
-													{item.title ?? `Tiket #${item.o_id}`}
+													{item.title ?? `${i18n.locale === 'id' ? 'Tiket' : 'Ticket'} #${item.o_id}`}
 												</span>
 												<ArrowUpRight class="size-3.5 shrink-0 text-muted-foreground" />
 											</a>
@@ -405,7 +441,7 @@
 									<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 										<span class="inline-flex items-center gap-1">
 											<UserRound class="size-3" />
-											{item.created_by ?? 'Sistem'}
+											{item.created_by ?? (i18n.locale === 'id' ? 'Sistem' : 'System')}
 										</span>
 										{#if item.group}
 											<span class="inline-flex items-center gap-1">
@@ -435,7 +471,7 @@
 							class="h-8 text-xs"
 						>
 							<ChevronLeft class="mr-1 size-3.5" />
-							Sebelumnya
+							{i18n.locale === 'id' ? 'Sebelumnya' : 'Previous'}
 						</Button>
 
 						<span class="text-xs font-medium text-muted-foreground">
@@ -449,7 +485,7 @@
 							onclick={() => (currentPage = Math.min(totalPages, safePage + 1))}
 							class="h-8 text-xs"
 						>
-							Berikutnya
+							{i18n.locale === 'id' ? 'Berikutnya' : 'Next'}
 							<ChevronRight class="ml-1 size-3.5" />
 						</Button>
 					</div>
@@ -459,7 +495,7 @@
 	</div>
 {/if}
 
-{#if showClearConfirm && auth.isAgent}
+{#if showClearConfirm && auth.isAdmin}
 	<div
 		transition:fade={{ duration: 180 }}
 		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
@@ -467,17 +503,25 @@
 		<div transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }} class="w-full max-w-md">
 			<Card.Root class="w-full shadow-xl">
 				<Card.Header>
-					<Card.Title>Bersihkan Seluruh Log Aktivitas?</Card.Title>
+					<Card.Title>{i18n.locale === 'id' ? 'Bersihkan Seluruh Log Aktivitas?' : 'Clear All Activity Logs?'}</Card.Title>
 					<Card.Description>
-						Seluruh catatan di Activity Stream akan dihapus permanen dari database.
+						{i18n.locale === 'id'
+							? 'Seluruh catatan di Activity Stream akan dihapus permanen dari database.'
+							: 'All records in the Activity Stream will be permanently deleted from the database.'}
 					</Card.Description>
 				</Card.Header>
 				<Card.Footer class="flex justify-end gap-2">
 					<Button variant="outline" onclick={() => (showClearConfirm = false)} disabled={clearing}>
-						Batal
+						{i18n.locale === 'id' ? 'Batal' : 'Cancel'}
 					</Button>
 					<Button variant="destructive" onclick={handleClear} disabled={clearing}>
-						{clearing ? 'Menghapus...' : 'Ya, Bersihkan'}
+						{clearing
+							? i18n.locale === 'id'
+								? 'Menghapus...'
+								: 'Clearing...'
+							: i18n.locale === 'id'
+								? 'Ya, Bersihkan'
+								: 'Yes, Clear'}
 					</Button>
 				</Card.Footer>
 			</Card.Root>

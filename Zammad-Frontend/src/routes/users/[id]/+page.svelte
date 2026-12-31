@@ -253,6 +253,16 @@
 									</Badge>
 								{/if}
 							</div>
+							{#if profile.department}
+								<p
+									class="mt-1 inline-flex items-center gap-1.5 truncate text-xs font-medium {darkBanner
+										? 'text-white/90 drop-shadow-xs'
+										: 'text-muted-foreground'}"
+								>
+									<Building2 class="size-3.5 shrink-0" />
+									<span class="truncate">{profile.department}</span>
+								</p>
+							{/if}
 							{#if profile.viewer_is_admin}
 								<p
 									class="mt-0.5 truncate text-sm {darkBanner
@@ -631,14 +641,6 @@
 									{/each}
 								</div>
 							{/if}
-						</Card.Content>
-					</Card.Root>
-				{:else}
-					<Card.Root>
-						<Card.Content class="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
-							<User class="mb-2 size-7 opacity-40" />
-							<p class="text-sm font-medium">Profil dasar pengguna</p>
-							<p class="mt-0.5 text-xs">Riwayat tiket hanya dapat dilihat oleh pemilik akun atau tim layanan.</p>
 						</Card.Content>
 					</Card.Root>
 				{/if}

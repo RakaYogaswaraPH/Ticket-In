@@ -10,8 +10,9 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
-	import { Plus, RefreshCw, AlertCircle, X, Pencil } from '@lucide/svelte';
+	import { Plus, RefreshCw, AlertCircle, X, Pencil, Trash2 } from '@lucide/svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 
 	interface GroupItem {
 		id: number;
@@ -44,6 +45,10 @@
 	let editFollowUpAssignment = $state(true);
 	let editNote = $state('');
 	let editActive = $state(true);
+
+	// Delete Modal
+	let deletingGroup = $state<GroupItem | null>(null);
+	let deleting = $state(false);
 
 	async function loadGroups() {
 		loading = true;
@@ -129,6 +134,31 @@
 		}
 	}
 
+	async function handleDelete() {
+		if (!deletingGroup) return;
+		deleting = true;
+		errorMessage = null;
+		try {
+			await api.delete(`/api/v1/groups/${deletingGroup.id}`);
+			const name = deletingGroup.name;
+			deletingGroup = null;
+			toast.success(
+				i18n.locale === 'id' ? `Group "${name}" berhasil dihapus.` : `Group "${name}" deleted.`
+			);
+			await loadGroups();
+		} catch (err) {
+			deletingGroup = null;
+			errorMessage =
+				err instanceof ApiError
+					? err.message
+					: i18n.locale === 'id'
+						? 'Gagal menghapus group. Pastikan tidak ada tiket yang masih menggunakan group ini.'
+						: 'Failed to delete group. Make sure no tickets are still assigned to it.';
+		} finally {
+			deleting = false;
+		}
+	}
+
 	onMount(() => {
 		void loadGroups();
 	});
@@ -141,17 +171,17 @@
 <div class="space-y-4">
 	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 		<div class="min-w-0 flex-1">
-			<h2 class="text-xl font-bold tracking-tight">Groups Management</h2>
-			<p class="text-sm text-muted-foreground">Kelola unit/departemen penanganan tiket.</p>
+			<h2 class="text-xl font-bold tracking-tight">{i18n.locale === 'id' ? 'Manajemen Group' : 'Groups Management'}</h2>
+			<p class="text-sm text-muted-foreground">{i18n.locale === 'id' ? 'Kelola unit/departemen penanganan tiket.' : 'Manage ticket handling teams and departments.'}</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadGroups} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
-				Refresh
+				{i18n.locale === 'id' ? 'Muat Ulang' : 'Refresh'}
 			</Button>
 			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={() => (showCreate = true)}>
 				<Plus class="mr-2 size-4" />
-				Tambah Group
+				{i18n.locale === 'id' ? 'Tambah Group' : 'Add Group'}
 			</Button>
 		</div>
 	</div>
@@ -169,11 +199,11 @@
 				<table class="w-full min-w-[540px] text-left text-sm">
 					<thead class="border-b text-xs text-muted-foreground uppercase">
 						<tr>
-							<th class="w-12 py-2 pr-3">No.</th>
-							<th class="py-2 pr-4">Nama Group</th>
-							<th class="py-2 pr-4">Catatan</th>
+							<th class="w-12 py-2 pr-3">{i18n.locale === 'id' ? 'No.' : '#'}</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Nama Group' : 'Group Name'}</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Catatan' : 'Note'}</th>
 							<th class="py-2 pr-4">Status</th>
-							<th class="py-2 text-right">Aksi</th>
+							<th class="py-2 text-right">{i18n.locale === 'id' ? 'Aksi' : 'Actions'}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y">
@@ -182,7 +212,7 @@
 								<tr><td colspan="5" class="py-2.5"><Skeleton class="h-6 w-full" /></td></tr>
 							{/each}
 						{:else if groups.length === 0}
-							<tr><td colspan="5" class="py-8 text-center text-muted-foreground">Belum ada group.</td></tr>
+							<tr><td colspan="5" class="py-8 text-center text-muted-foreground">{i18n.locale === 'id' ? 'Belum ada group.' : 'No groups yet.'}</td></tr>
 						{:else}
 							{#each groups as g, idx (g.id)}
 								<tr class="animate-brisk-fade-up hover:bg-muted/40">
@@ -191,7 +221,7 @@
 									<td class="py-2.5 pr-4 text-xs text-muted-foreground">{g.note || '-'}</td>
 									<td class="py-2.5 pr-4 whitespace-nowrap">
 										<Badge variant={g.active ? 'default' : 'outline'}>
-											{g.active ? 'Aktif' : 'Nonaktif'}
+											{g.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 										</Badge>
 									</td>
 									<td class="py-2.5 text-right whitespace-nowrap">
@@ -201,7 +231,20 @@
 												Edit
 											</Button>
 											<Button variant="outline" size="sm" onclick={() => toggleActive(g)}>
-												{g.active ? 'Nonaktifkan' : 'Aktifkan'}
+												{g.active ? (i18n.locale === 'id' ? 'Nonaktifkan' : 'Deactivate') : (i18n.locale === 'id' ? 'Aktifkan' : 'Activate')}
+											</Button>
+											<Button
+												variant="outline"
+												size="sm"
+												class="text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+												aria-label={i18n.locale === 'id' ? `Hapus group ${g.name}` : `Delete group ${g.name}`}
+												onclick={() => {
+													errorMessage = null;
+													deletingGroup = g;
+												}}
+											>
+												<Trash2 class="mr-1.5 size-3.5" />
+												{i18n.locale === 'id' ? 'Hapus' : 'Delete'}
 											</Button>
 										</div>
 									</td>
@@ -223,7 +266,7 @@
 		<div transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }} class="w-full max-w-md">
 			<Card.Root class="w-full shadow-xl">
 			<Card.Header class="flex flex-row items-center justify-between">
-				<Card.Title>Tambah Group Baru</Card.Title>
+				<Card.Title>{i18n.locale === 'id' ? 'Tambah Group Baru' : 'Add New Group'}</Card.Title>
 				<Button variant="ghost" size="icon" onclick={() => (showCreate = false)}>
 					<X class="size-4" />
 				</Button>
@@ -231,15 +274,15 @@
 			<Card.Content>
 				<form onsubmit={handleCreate} class="space-y-3">
 					<div class="space-y-1">
-						<Label for="gname">Nama Group</Label>
+						<Label for="gname">{i18n.locale === 'id' ? 'Nama Group' : 'Group Name'}</Label>
 						<Input id="gname" bind:value={newName} required placeholder="Contoh: Jaringan & Server" />
 					</div>
 					<div class="space-y-1">
-						<Label for="gnote">Catatan</Label>
+						<Label for="gnote">{i18n.locale === 'id' ? 'Catatan' : 'Note'}</Label>
 						<Input id="gnote" bind:value={newNote} placeholder="Deskripsi singkat..." />
 					</div>
 					<div class="flex justify-end gap-2 pt-2">
-						<Button type="button" variant="outline" onclick={() => (showCreate = false)}>Batal</Button>
+						<Button type="button" variant="outline" onclick={() => (showCreate = false)}>{i18n.locale === 'id' ? 'Batal' : 'Cancel'}</Button>
 						<Button type="submit" disabled={creating}>{creating ? 'Menyimpan...' : 'Simpan'}</Button>
 					</div>
 				</form>
@@ -265,7 +308,7 @@
 			<Card.Content>
 				<form onsubmit={handleSaveEdit} class="space-y-3">
 					<div class="space-y-1">
-						<Label for="eg-name">Nama Group</Label>
+						<Label for="eg-name">{i18n.locale === 'id' ? 'Nama Group' : 'Group Name'}</Label>
 						<Input id="eg-name" bind:value={editName} required disabled={savingEdit} />
 					</div>
 
@@ -327,7 +370,7 @@
 					</div>
 
 					<div class="space-y-1">
-						<Label for="eg-note">Catatan</Label>
+						<Label for="eg-note">{i18n.locale === 'id' ? 'Catatan' : 'Note'}</Label>
 						<Input id="eg-note" bind:value={editNote} placeholder="Deskripsi singkat..." disabled={savingEdit} />
 					</div>
 
@@ -352,6 +395,49 @@
 				</form>
 			</Card.Content>
 		</Card.Root>
+		</div>
+	</div>
+{/if}
+
+{#if deletingGroup}
+	<div
+		transition:fade={{ duration: 180 }}
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+	>
+		<div transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }} class="w-full max-w-md">
+			<Card.Root class="w-full shadow-xl">
+				<Card.Header class="flex flex-row items-center justify-between">
+					<Card.Title class="text-base text-destructive">
+						{i18n.locale === 'id' ? 'Hapus Group' : 'Delete Group'}
+					</Card.Title>
+					<Button variant="ghost" size="icon" onclick={() => (deletingGroup = null)} disabled={deleting}>
+						<X class="size-4" />
+					</Button>
+				</Card.Header>
+				<Card.Content class="space-y-4">
+					<p class="text-sm text-muted-foreground">
+						{#if i18n.locale === 'id'}
+							Yakin ingin menghapus group <strong class="text-foreground">{deletingGroup.name}</strong>? Tindakan ini tidak dapat dibatalkan.
+						{:else}
+							Are you sure you want to delete group <strong class="text-foreground">{deletingGroup.name}</strong>? This action cannot be undone.
+						{/if}
+					</p>
+					<div class="flex justify-end gap-2">
+						<Button type="button" variant="outline" onclick={() => (deletingGroup = null)} disabled={deleting}>
+							{i18n.locale === 'id' ? 'Batal' : 'Cancel'}
+						</Button>
+						<Button type="button" variant="destructive" onclick={handleDelete} disabled={deleting}>
+							{deleting
+								? i18n.locale === 'id'
+									? 'Menghapus...'
+									: 'Deleting...'
+								: i18n.locale === 'id'
+									? 'Ya, Hapus'
+									: 'Yes, Delete'}
+						</Button>
+					</div>
+				</Card.Content>
+			</Card.Root>
 		</div>
 	</div>
 {/if}

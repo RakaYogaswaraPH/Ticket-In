@@ -38,12 +38,19 @@ export function isStrongPassword(value: string): boolean {
 }
 
 export const profileUpdateSchema = z.object({
-	firstname: z.string().trim().min(1, 'Nama depan wajib diisi.').max(100),
-	lastname: z.string().trim().max(100).default(''),
-	email: z.string().trim().email('Format email tidak valid.'),
-	phone: z.string().trim().max(50).default(''),
-	mobile: z.string().trim().max(50).default(''),
-	department: z.string().trim().max(100).default(''),
+	firstname: z.string().trim().min(1, 'Nama depan wajib diisi.').max(10, 'Nama depan maksimal 10 karakter.'),
+	lastname: z.string().trim().max(20, 'Nama belakang maksimal 20 karakter.').default(''),
+	email: z.string().trim().email('Format email tidak valid.').max(30, 'Email maksimal 30 karakter.'),
+	phone: z
+		.string()
+		.trim()
+		.max(16, 'Nomor telepon maksimal 16 karakter.')
+		.refine((val) => !val || /^[0-9+\-\s]+$/.test(val), {
+			message: 'Nomor telepon hanya boleh berisi angka, spasi, +, atau -.'
+		})
+		.default(''),
+	mobile: z.string().trim().max(16, 'Nomor HP maksimal 16 karakter.').default(''),
+	department: z.string().trim().max(30, 'Departemen maksimal 30 karakter.').default(''),
 	password: z
 		.string()
 		.optional()

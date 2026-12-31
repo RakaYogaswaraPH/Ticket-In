@@ -9,6 +9,7 @@
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
 	import { Plus, RefreshCw, AlertCircle, Clock, Trash2, X, Pencil } from '@lucide/svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 
 	interface SlaItem {
 		id: number;
@@ -120,7 +121,7 @@
 	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">SLAs Management</h2>
-			<p class="text-sm text-muted-foreground">Aturan target waktu tanggap dan penyelesaian tiket.</p>
+			<p class="text-sm text-muted-foreground">{i18n.locale === 'id' ? 'Aturan target waktu tanggap dan penyelesaian tiket.' : 'Response and resolution time target rules.'}</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadSlas} disabled={loading}>
@@ -129,7 +130,7 @@
 			</Button>
 			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 				<Plus class="mr-2 size-4" />
-				Tambah SLA
+				{i18n.locale === 'id' ? 'Tambah SLA' : 'Add SLA'}
 			</Button>
 		</div>
 	</div>
@@ -158,7 +159,7 @@
 		<Card.Root>
 			<Card.Content class="flex flex-col items-center gap-2 py-10 text-center">
 				<Clock class="size-8 text-muted-foreground" />
-				<p class="text-sm font-medium">Belum ada aturan SLA</p>
+				<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada aturan SLA' : 'No SLA rules configured yet'}</p>
 			</Card.Content>
 		</Card.Root>
 	{:else}
@@ -171,7 +172,7 @@
 							<Button variant="ghost" size="icon" onclick={() => openEditModal(s)} aria-label="Edit SLA">
 								<Pencil class="size-4" />
 							</Button>
-							<Button variant="ghost" size="icon" onclick={() => deleteSla(s.id)} aria-label="Hapus SLA">
+							<Button variant="ghost" size="icon" onclick={() => deleteSla(s.id)} aria-label={i18n.locale === 'id' ? 'Hapus SLA' : 'Delete SLA'}>
 								<Trash2 class="size-4 text-destructive" />
 							</Button>
 						</div>
@@ -226,7 +227,7 @@
 						</div>
 					</div>
 					<div class="flex justify-end gap-2 pt-2">
-						<Button type="button" variant="outline" onclick={() => (modalMode = null)} disabled={saving}>Batal</Button>
+						<Button type="button" variant="outline" onclick={() => (modalMode = null)} disabled={saving}>{i18n.locale === 'id' ? 'Batal' : 'Cancel'}</Button>
 						<Button type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</Button>
 					</div>
 				</form>

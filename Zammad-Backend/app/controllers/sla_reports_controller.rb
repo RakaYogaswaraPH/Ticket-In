@@ -84,7 +84,8 @@ class SlaReportsController < ApplicationController
 
     render json: sop_response_payload(cfg), status: :ok
   rescue => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    Rails.logger.error("[SlaReportsController#update_sop_config] #{e.class}: #{e.message}")
+    render json: { error: 'Gagal menyimpan konfigurasi SOP pelayanan.' }, status: :unprocessable_entity
   end
 
   # POST /api/v1/sla_reports/sop_config/reset
@@ -94,7 +95,8 @@ class SlaReportsController < ApplicationController
     save_sop_config!(cfg)
     render json: sop_response_payload(cfg), status: :ok
   rescue => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    Rails.logger.error("[SlaReportsController#reset_sop_config] #{e.class}: #{e.message}")
+    render json: { error: 'Gagal mereset konfigurasi SOP pelayanan.' }, status: :unprocessable_entity
   end
 
   # GET /api/v1/sla_reports/summary
@@ -127,7 +129,7 @@ class SlaReportsController < ApplicationController
         within_target_count: 0,
         target_minutes: target_min,
         target_label: format_target_label(target_min),
-        sla_compliance_rate: 100.0
+        sla_compliance_rate: 0
       }, status: :ok
     end
 
@@ -265,9 +267,11 @@ class SlaReportsController < ApplicationController
   def tickets
     scope = filtered_closed_tickets
 
-    # Search keyword filter
+    # Search keyword filter (escape LIKE wildcards)
     if params[:query].present?
-      q = "%#{params[:query].to_s.strip}%"
+      raw_q = params[:query].to_s.strip
+      escaped_q = defined?(SqlHelper) ? SqlHelper.quote_like(raw_q) : raw_q.gsub(/[\\%_]/) { |m| "\\#{m}" }
+      q = "%#{escaped_q}%"
       scope = scope.where('tickets.number ILIKE ? OR tickets.title ILIKE ?', q, q)
     end
 
@@ -338,6 +342,8 @@ class SlaReportsController < ApplicationController
                (current_user.respond_to?(:permissions?) && (current_user.permissions?('ticket.agent') || current_user.permissions?('admin') || current_user.permissions?('report')))
 
     return render json: { error: 'Akses ditolak' }, status: :forbidden unless is_staff
+
+    authorize!(ticket, :show?)
 
     is_closed = (ticket.state.name == 'closed')
     eff_close = ticket.last_close_at || ticket.close_at || (is_closed ? ticket.updated_at : nil)
@@ -464,6 +470,14 @@ class SlaReportsController < ApplicationController
 
   def filtered_closed_tickets
     scope = Ticket.joins(:state).where(ticket_states: { name: 'closed' })
+
+    unless current_user.roles.exists?(name: 'Admin')
+      if current_user.respond_to?(:group_ids_access)
+        scope = scope.where(group_id: current_user.group_ids_access('read'))
+      else
+        scope = scope.none
+      end
+    end
 
     if params[:from].present?
       from_date = Date.parse(params[:from]).in_time_zone(app_timezone).beginning_of_day.utc rescue nil

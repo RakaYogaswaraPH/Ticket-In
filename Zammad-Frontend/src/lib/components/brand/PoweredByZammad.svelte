@@ -9,8 +9,8 @@
 <a
 	href="https://zammad.org"
 	target="_blank"
-	rel="noreferrer"
-	class="fixed right-3 bottom-3 z-30 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-xs backdrop-blur-sm transition-all duration-200 {dark
+	rel="noopener noreferrer"
+	class="fixed right-3 bottom-3 z-30 inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium shadow-xs backdrop-blur-sm transition-all duration-200 lg:min-h-0 lg:px-2.5 {dark
 		? 'border-white/10 bg-[#1A1A1F]/85 text-zinc-400 opacity-85 hover:border-primary/45 hover:text-zinc-200 hover:opacity-100'
 		: 'border-border/70 bg-background/80 text-muted-foreground opacity-75 hover:border-primary/40 hover:text-foreground hover:opacity-100'}"
 	title="Powered by Zammad"

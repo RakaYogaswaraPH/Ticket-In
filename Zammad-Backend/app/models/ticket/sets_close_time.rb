@@ -14,10 +14,17 @@ module Ticket::SetsCloseTime
 
   def broadcast_dashboard_stats_update
     # When ticket is created, closed, or reopened by client/agent:
-    # Trigger Stats.generate asynchronously so DB StatsStore and WebSockets update immediately
+    # Trigger Stats.generate asynchronously (debounced with connection pooling)
+    return if Rails.cache.read('brisk:stats_generate_pending')
+
+    Rails.cache.write('brisk:stats_generate_pending', true, expires_in: 3.seconds)
     Thread.new do
       sleep 0.5
-      Stats.generate rescue nil
+      ActiveRecord::Base.connection_pool.with_connection do
+        Stats.generate rescue nil
+      end
+    ensure
+      Rails.cache.delete('brisk:stats_generate_pending') rescue nil
     end
   end
 

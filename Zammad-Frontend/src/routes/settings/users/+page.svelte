@@ -4,6 +4,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { toast } from '#lib/stores/toast.svelte.js';
 	import type { ZammadRole, ZammadUser } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -200,17 +201,17 @@
 <div class="space-y-4">
 	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 		<div class="min-w-0 flex-1">
-			<h2 class="text-xl font-bold tracking-tight">Users Management</h2>
-			<p class="text-sm text-muted-foreground">Kelola akun Admin, Agent, dan Customer.</p>
+			<h2 class="text-xl font-bold tracking-tight">{i18n.locale === 'id' ? 'Manajemen Pengguna' : 'Users Management'}</h2>
+			<p class="text-sm text-muted-foreground">{i18n.locale === 'id' ? 'Kelola akun Admin, Agent, dan Customer.' : 'Manage Admin, Agent, and Customer accounts.'}</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadData} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
-				Refresh
+				{i18n.locale === 'id' ? 'Muat Ulang' : 'Refresh'}
 			</Button>
 			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={() => (showCreate = true)}>
 				<Plus class="mr-2 size-4" />
-				Tambah User
+				{i18n.locale === 'id' ? 'Tambah User' : 'Add User'}
 			</Button>
 		</div>
 	</div>
@@ -224,13 +225,13 @@
 						variant={roleFilter === r ? 'default' : 'outline'}
 						onclick={() => (roleFilter = r as typeof roleFilter)}
 					>
-						{r === 'all' ? 'Semua' : r}
+						{r === 'all' ? (i18n.locale === 'id' ? 'Semua' : 'All') : r}
 					</Button>
 				{/each}
 			</div>
 			<div class="relative w-full shrink-0 @2xl:w-68">
 				<Search class="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-				<Input type="text" bind:value={search} placeholder="Cari nama, login, email..." class="pl-9" />
+				<Input type="text" bind:value={search} placeholder={i18n.locale === 'id' ? 'Cari nama, login, email...' : 'Search name, login, email...'} class="pl-9" />
 			</div>
 		</Card.Content>
 	</Card.Root>
@@ -248,13 +249,13 @@
 				<table class="w-full min-w-[640px] text-left text-sm">
 					<thead class="border-b text-xs text-muted-foreground uppercase">
 						<tr>
-							<th class="w-12 py-2 pr-3">No.</th>
+							<th class="w-12 py-2 pr-3">{i18n.locale === 'id' ? 'No.' : '#'}</th>
 							<th class="py-2 pr-4">Login</th>
-							<th class="py-2 pr-4">Nama</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Nama' : 'Name'}</th>
 							<th class="py-2 pr-4">Email</th>
 							<th class="py-2 pr-4">Role</th>
 							<th class="py-2 pr-4">Status</th>
-							<th class="py-2 text-left">Aksi</th>
+							<th class="py-2 text-left">{i18n.locale === 'id' ? 'Aksi' : 'Actions'}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y">
@@ -263,7 +264,7 @@
 								<tr><td colspan="7" class="py-2.5"><Skeleton class="h-6 w-full" /></td></tr>
 							{/each}
 						{:else if filteredUsers.length === 0}
-							<tr><td colspan="7" class="py-8 text-center text-muted-foreground">Tidak ada user.</td></tr>
+							<tr><td colspan="7" class="py-8 text-center text-muted-foreground">{i18n.locale === 'id' ? 'Tidak ada user.' : 'No users found.'}</td></tr>
 						{:else}
 							{#each filteredUsers as u, idx (u.id)}
 								<tr class="animate-brisk-fade-up hover:bg-muted/40">
@@ -280,7 +281,7 @@
 									</td>
 									<td class="py-2.5 pr-4 whitespace-nowrap">
 										<Badge variant={u.active ? 'default' : 'outline'}>
-											{u.active ? 'Aktif' : 'Nonaktif'}
+											{u.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 										</Badge>
 									</td>
 									<td class="py-2.5 whitespace-nowrap">
@@ -296,7 +297,7 @@
 												onclick={() => (deletingUser = u)}
 											>
 												<Trash2 class="mr-1.5 size-3.5" />
-												Hapus
+												{i18n.locale === 'id' ? 'Hapus' : 'Delete'}
 											</Button>
 										</div>
 									</td>
@@ -318,7 +319,7 @@
 		<div transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }} class="w-full max-w-md">
 			<Card.Root class="w-full shadow-xl">
 			<Card.Header class="flex flex-row items-center justify-between">
-				<Card.Title>Tambah User Baru</Card.Title>
+				<Card.Title>{i18n.locale === 'id' ? 'Tambah User Baru' : 'Add New User'}</Card.Title>
 				<Button variant="ghost" size="icon" onclick={() => (showCreate = false)}>
 					<X class="size-4" />
 				</Button>
@@ -360,7 +361,7 @@
 						</select>
 					</div>
 					<div class="flex justify-end gap-2 pt-2">
-						<Button type="button" variant="outline" onclick={() => (showCreate = false)}>Batal</Button>
+						<Button type="button" variant="outline" onclick={() => (showCreate = false)}>{i18n.locale === 'id' ? 'Batal' : 'Cancel'}</Button>
 						<Button type="submit" disabled={creating}>{creating ? 'Menyimpan...' : 'Simpan'}</Button>
 					</div>
 				</form>
@@ -469,7 +470,7 @@
 		<div transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }} class="w-full max-w-sm">
 			<Card.Root class="w-full shadow-xl">
 				<Card.Header>
-					<Card.Title class="text-base text-destructive">Hapus User</Card.Title>
+					<Card.Title class="text-base text-destructive">{i18n.locale === 'id' ? 'Hapus User' : 'Delete User'}</Card.Title>
 				</Card.Header>
 				<Card.Content class="space-y-4">
 					<p class="text-sm text-muted-foreground">

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { formatPriorityLabel } from '#lib/utils.js';
+	import { formatPriorityLabel, formatStateLabel } from '#lib/utils.js';
 	import type {
 		ActivityStreamItem,
 		TicketOpenCountResponse,
@@ -57,7 +58,7 @@
 	let lastUpdated = $state<string>('');
 
 	function markUpdated() {
-		lastUpdated = new Date().toLocaleTimeString('id-ID', {
+		lastUpdated = new Date().toLocaleTimeString(i18n.locale === 'id' ? 'id-ID' : 'en-US', {
 			hour: '2-digit',
 			minute: '2-digit',
 			second: '2-digit'
@@ -153,7 +154,7 @@
 		if (!iso) return '-';
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString('id-ID', {
+		return d.toLocaleString(i18n.locale === 'id' ? 'id-ID' : 'en-US', {
 			day: '2-digit',
 			month: 'short',
 			hour: '2-digit',
@@ -199,34 +200,48 @@
 			return {
 				icon: LogIn,
 				boxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-				typeLabel: 'Sesi masuk'
+				typeLabel: i18n.locale === 'id' ? 'Sesi masuk' : 'Sign in'
 			};
 		}
 		if (obj.includes('article') || t.includes('note')) {
 			return {
 				icon: MessageSquareText,
 				boxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400',
-				typeLabel: 'Balasan tiket'
+				typeLabel: i18n.locale === 'id' ? 'Balasan tiket' : 'Ticket reply'
 			};
 		}
 		if (obj.includes('ticket') && t === 'create') {
 			return {
 				icon: TicketPlus,
 				boxClass: 'border-primary/25 bg-accent text-primary',
-				typeLabel: 'Tiket dibuat'
+				typeLabel: i18n.locale === 'id' ? 'Tiket dibuat' : 'Ticket created'
 			};
 		}
 		if (obj.includes('ticket')) {
 			return {
 				icon: TicketCheck,
 				boxClass: 'border-border bg-muted/60 text-foreground/80',
-				typeLabel: t === 'update' ? 'Tiket diperbarui' : item.type || 'Aktivitas tiket'
+				typeLabel:
+					t === 'update'
+						? i18n.locale === 'id'
+							? 'Tiket diperbarui'
+							: 'Ticket updated'
+						: item.type || (i18n.locale === 'id' ? 'Aktivitas tiket' : 'Ticket activity')
 			};
 		}
 		return {
 			icon: UserCog,
 			boxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-			typeLabel: t === 'create' ? 'Data dibuat' : t === 'update' ? 'Data diperbarui' : item.type || 'Sistem'
+			typeLabel:
+				t === 'create'
+					? i18n.locale === 'id'
+						? 'Data dibuat'
+						: 'Record created'
+					: t === 'update'
+						? i18n.locale === 'id'
+							? 'Data diperbarui'
+							: 'Record updated'
+						: item.type || (i18n.locale === 'id' ? 'Sistem' : 'System')
 		};
 	}
 
@@ -264,7 +279,7 @@
 			<h2 class="text-2xl font-bold tracking-tight">Dashboard</h2>
 			<p class="text-sm text-muted-foreground">
 				{auth.isAgent
-					? `Halo, ${auth.displayName} — ringkasan operasional layanan hari ini.`
+					? i18n.t('dashboard.subtitleStaff', { name: auth.displayName })
 					: `Halo, ${auth.displayName} — pantau perkembangan laporan tiket Anda.`}
 			</p>
 		</div>
@@ -298,7 +313,7 @@
 						? 'animate-spin'
 						: ''}"
 				/>
-				Muat Ulang
+				{i18n.t('common.refresh')}
 			</Button>
 		</div>
 	</div>
@@ -317,15 +332,15 @@
 		<!-- =====================================================================
 		     STAFF 3-COLUMN KPI ROW
 		     ===================================================================== -->
-		<div class="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+		<div class="grid gap-3.5 @lg:grid-cols-2 @3xl:grid-cols-3">
 			{#if loadingMetrics && !metrics}
 				{#each [1, 2, 3] as card (card)}
-					<div class="space-y-3 rounded-2xl border bg-card p-5">
+					<div class="space-y-2.5 rounded-2xl border bg-card px-4 py-3.5">
 						<div class="flex items-center justify-between">
 							<Skeleton class="h-4 w-28" />
 							<Skeleton class="size-9 rounded-xl" />
 						</div>
-						<Skeleton class="h-8 w-20" />
+						<Skeleton class="h-7 w-16" />
 						<Skeleton class="h-3 w-36" />
 					</div>
 				{/each}
@@ -333,23 +348,23 @@
 				<!-- 1. Total Tiket Masuk -->
 				<a
 					href="/tickets"
-					class="group flex flex-col justify-between rounded-2xl border bg-card p-5 transition-colors hover:border-primary/40"
+					class="group flex flex-col justify-between rounded-2xl border bg-card px-4 py-3.5"
 				>
-					<div class="flex items-start justify-between gap-3">
+					<div class="flex items-center justify-between gap-3">
 						<div>
-							<p class="text-xs font-medium text-muted-foreground">Total Tiket Masuk</p>
-							<div class="mt-2 text-3xl font-bold tracking-tight text-foreground">
+							<p class="text-xs font-medium text-muted-foreground">{i18n.t('dashboard.totalTickets')}</p>
+							<div class="mt-1 text-2xl font-bold tracking-tight text-foreground">
 								{metrics ? metrics.total_count.toLocaleString('id-ID') : '—'}
 							</div>
 						</div>
 						<div
-							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-accent text-primary"
+							class="flex size-9.5 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-accent text-primary"
 						>
-							<Inbox class="size-5" />
+							<Inbox class="size-4.5" />
 						</div>
 					</div>
-					<div class="mt-4 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
-						<span>Seluruh tiket tercatat</span>
+					<div class="mt-2.5 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
+						<span>{i18n.t('dashboard.allRecordedTickets')}</span>
 						<ArrowUpRight class="size-3.5 text-muted-foreground" />
 					</div>
 				</a>
@@ -357,25 +372,25 @@
 				<!-- 2. Tiket Dalam Proses -->
 				<a
 					href="/tickets"
-					class="group flex flex-col justify-between rounded-2xl border bg-card p-5 transition-colors hover:border-blue-400/50"
+					class="group flex flex-col justify-between rounded-2xl border bg-card px-4 py-3.5"
 				>
-					<div class="flex items-start justify-between gap-3">
+					<div class="flex items-center justify-between gap-3">
 						<div>
-							<p class="text-xs font-medium text-muted-foreground">Tiket Dalam Proses</p>
-							<div class="mt-2 text-3xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
+							<p class="text-xs font-medium text-muted-foreground">{i18n.t('dashboard.inProgress')}</p>
+							<div class="mt-1 text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400">
 								{metrics ? metrics.open_count.toLocaleString('id-ID') : '—'}
 							</div>
 						</div>
 						<div
-							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+							class="flex size-9.5 shrink-0 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400"
 						>
-							<FolderOpen class="size-5" />
+							<FolderOpen class="size-4.5" />
 						</div>
 					</div>
-					<div class="mt-4 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
+					<div class="mt-2.5 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
 						<span class="inline-flex items-center gap-1.5">
 							<span class="size-1.5 rounded-full bg-blue-500"></span>
-							Sinkron tiap 30 detik
+							{i18n.t('dashboard.syncEvery30s')}
 						</span>
 						<ArrowUpRight class="size-3.5 text-muted-foreground" />
 					</div>
@@ -384,26 +399,26 @@
 				<!-- 3. Performa Rating Agen -->
 				<a
 					href="/ratings"
-					class="group flex flex-col justify-between rounded-2xl border bg-card p-5 transition-colors hover:border-amber-400/50 @lg:col-span-2 @3xl:col-span-1"
+					class="group flex flex-col justify-between rounded-2xl border bg-card px-4 py-3.5 @lg:col-span-2 @3xl:col-span-1"
 				>
-					<div class="flex items-start justify-between gap-3">
+					<div class="flex items-center justify-between gap-3">
 						<div>
-							<p class="text-xs font-medium text-muted-foreground">Performa Rating Saya</p>
-							<div class="mt-2 flex items-baseline gap-1.5">
-								<span class="text-3xl font-bold tracking-tight text-foreground">
+							<p class="text-xs font-medium text-muted-foreground">{i18n.t('dashboard.myRating')}</p>
+							<div class="mt-1 flex items-baseline gap-1.5">
+								<span class="text-2xl font-bold tracking-tight text-foreground">
 									{metrics ? metrics.agent_rating.toFixed(1) : '—'}
 								</span>
 								<span class="text-xs font-medium text-muted-foreground">/ 5.0</span>
 							</div>
 						</div>
 						<div
-							class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+							class="flex size-9.5 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400"
 						>
-							<Star class="size-5 fill-amber-400 text-amber-500" />
+							<Star class="size-4.5 fill-amber-400 text-amber-500" />
 						</div>
 					</div>
-					<div class="mt-4 flex items-center justify-between border-t pt-2.5 text-xs text-muted-foreground">
-						<span>{metrics ? `${metrics.agent_total_reviews} ulasan diterima` : 'Memuat...'}</span>
+					<div class="mt-2.5 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
+						<span>{metrics ? i18n.t('dashboard.reviewsReceived', { count: metrics.agent_total_reviews }) : i18n.t('common.loading')}</span>
 						<ArrowUpRight class="size-3.5 text-muted-foreground" />
 					</div>
 				</a>
@@ -424,8 +439,10 @@
 							<Ticket class="size-4" />
 						</div>
 						<div>
-							<h3 class="text-sm font-semibold text-foreground">Antrean Tiket Terbaru</h3>
-							<p class="text-xs text-muted-foreground">Tiket dengan aktivitas pembaruan terkini</p>
+							<h3 class="text-sm font-semibold text-foreground">{i18n.t('dashboard.recentQueue')}</h3>
+							<p class="text-xs text-muted-foreground">
+								{i18n.locale === 'id' ? 'Tiket dengan aktivitas pembaruan terkini' : 'Tickets with recent updates'}
+							</p>
 						</div>
 					</div>
 				</div>
@@ -439,11 +456,13 @@
 				{:else if recentTickets.length === 0}
 					<div class="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center">
 						<Inbox class="size-8 text-muted-foreground/60" />
-						<p class="text-sm font-medium">Belum ada tiket</p>
-						<p class="text-xs text-muted-foreground">Tiket masuk akan langsung muncul di sini.</p>
+						<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada tiket' : 'No tickets yet'}</p>
+						<p class="text-xs text-muted-foreground">
+							{i18n.locale === 'id' ? 'Tiket masuk akan langsung muncul di sini.' : 'Incoming tickets will appear here automatically.'}
+						</p>
 					</div>
 				{:else}
-					<div class="divide-y">
+					<div class="divide-y pb-3">
 						{#each recentTickets.slice(0, 3) as t (t.id)}
 							{@const vis = ticketStateVisual(t.state)}
 							{@const StateIcon = vis.icon}
@@ -483,7 +502,7 @@
 
 								<div class="flex shrink-0 flex-col items-end gap-1">
 									<span class="rounded-md px-2 py-0.5 text-[10px] font-semibold capitalize {vis.badgeClass}">
-										{t.state ?? 'open'}
+										{formatStateLabel(t.state ?? 'open')}
 									</span>
 									<span class="text-[11px] text-muted-foreground">
 										{formatActivityTime(t.updated_at)}
@@ -494,12 +513,12 @@
 					</div>
 
 					{#if recentTickets.length > 3}
-						<div class="mt-3 border-t pt-3">
+						<div class="mt-auto border-t pt-3">
 							<a
 								href="/tickets"
 								class="group inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-accent-foreground"
 							>
-								<span>Lihat Semua Tiket</span>
+								<span>{i18n.t('dashboard.viewAllTickets')}</span>
 								<ArrowRight class="size-3.5 transition-transform duration-200 group-hover:translate-x-1" />
 							</a>
 						</div>
@@ -517,21 +536,25 @@
 							<Activity class="size-4 text-primary" />
 						</div>
 						<div>
-							<h3 class="text-sm font-semibold text-foreground">Aktivitas Terbaru</h3>
-							<p class="text-xs text-muted-foreground">Jejak kejadian sistem terkini</p>
+							<h3 class="text-sm font-semibold text-foreground">{i18n.t('dashboard.recentActivity')}</h3>
+							<p class="text-xs text-muted-foreground">
+								{i18n.locale === 'id' ? 'Jejak kejadian sistem terkini' : 'Latest system events'}
+							</p>
 						</div>
 					</div>
 
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={activities.length === 0 || clearingActivity}
-						onclick={() => (showClearConfirm = true)}
-						class="h-8 text-xs text-muted-foreground hover:border-destructive/40 hover:text-destructive"
-					>
-						<Trash2 class="mr-1.5 size-3.5" />
-						Bersihkan
-					</Button>
+					{#if auth.isAdmin}
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={activities.length === 0 || clearingActivity}
+							onclick={() => (showClearConfirm = true)}
+							class="h-8 text-xs text-muted-foreground hover:border-destructive/40 hover:text-destructive"
+						>
+							<Trash2 class="mr-1.5 size-3.5" />
+							{i18n.locale === 'id' ? 'Bersihkan' : 'Clear'}
+						</Button>
+					{/if}
 				</div>
 
 				{#if loadingActivities}
@@ -552,8 +575,8 @@
 						<p class="text-xs text-muted-foreground">Belum ada log aktivitas tercatat.</p>
 					</div>
 				{:else}
-					<div class="divide-y">
-						{#each activities.slice(0, 3) as item (item.id)}
+					<div class="divide-y pb-3">
+						{#each activities.slice(0, 4) as item (item.id)}
 							{@const av = activityVisual(item)}
 							{@const ActIcon = av.icon}
 							<div class="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
@@ -572,7 +595,7 @@
 										</span>
 									</div>
 									<p class="mt-0.5 truncate text-[11px] text-muted-foreground">
-										{item.created_by ?? 'Sistem'} • {av.typeLabel}
+										{item.created_by ?? (i18n.locale === 'id' ? 'Sistem' : 'System')} • {av.typeLabel}
 										{#if item.group}
 											• {item.group}
 										{/if}
@@ -582,13 +605,13 @@
 						{/each}
 					</div>
 
-					{#if activities.length > 3}
-						<div class="mt-3 border-t pt-3">
+					{#if activities.length > 4}
+						<div class="mt-auto border-t pt-3">
 							<a
 								href="/activity-logs"
 								class="group inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-accent-foreground"
 							>
-								<span>Lihat Lebih Lengkap</span>
+								<span>{i18n.t('dashboard.viewMore')}</span>
 								<ArrowRight class="size-3.5 transition-transform duration-200 group-hover:translate-x-1" />
 							</a>
 						</div>
@@ -719,7 +742,7 @@
 								variant={(t.state ?? '').toLowerCase() === 'closed' ? 'secondary' : 'default'}
 								class="shrink-0 capitalize"
 							>
-								{t.state ?? 'open'}
+								{formatStateLabel(t.state ?? 'open')}
 							</Badge>
 						</a>
 					{/each}
@@ -741,7 +764,7 @@
 	{/if}
 </div>
 
-{#if showClearConfirm && auth.isAgent}
+{#if showClearConfirm && auth.isAdmin}
 	<div
 		transition:fade={{ duration: 180 }}
 		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
@@ -749,9 +772,11 @@
 		<div transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }} class="w-full max-w-md">
 			<Card.Root class="w-full shadow-xl">
 				<Card.Header>
-					<Card.Title>Bersihkan Log Aktivitas?</Card.Title>
+					<Card.Title>{i18n.locale === 'id' ? 'Bersihkan Log Aktivitas?' : 'Clear Activity Logs?'}</Card.Title>
 					<Card.Description>
-						Seluruh catatan di Activity Stream akan dihapus permanen dari database.
+						{i18n.locale === 'id'
+							? 'Seluruh catatan di Activity Stream akan dihapus permanen dari database.'
+							: 'All records in the Activity Stream will be permanently deleted from the database.'}
 					</Card.Description>
 				</Card.Header>
 				<Card.Footer class="flex justify-end gap-2">
@@ -760,10 +785,10 @@
 						onclick={() => (showClearConfirm = false)}
 						disabled={clearingActivity}
 					>
-						Batal
+						{i18n.locale === 'id' ? 'Batal' : 'Cancel'}
 					</Button>
 					<Button variant="destructive" onclick={handleClearActivity} disabled={clearingActivity}>
-						{clearingActivity ? 'Menghapus...' : 'Ya, Bersihkan'}
+						{clearingActivity ? (i18n.locale === 'id' ? 'Menghapus...' : 'Clearing...') : (i18n.locale === 'id' ? 'Ya, Bersihkan' : 'Yes, Clear')}
 					</Button>
 				</Card.Footer>
 			</Card.Root>

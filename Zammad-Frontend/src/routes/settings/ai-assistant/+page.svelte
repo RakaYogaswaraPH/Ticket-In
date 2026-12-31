@@ -3,6 +3,7 @@
 	import { fade } from 'svelte/transition';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { toast } from '#lib/stores/toast.svelte.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -34,7 +35,6 @@
 		temperature: number;
 		allow_customers: boolean;
 		enable_actions?: boolean;
-		api_key?: string;
 		has_api_key: boolean;
 		api_key_masked: string;
 	}
@@ -105,7 +105,7 @@
 			provider,
 			baseUrl: baseUrl.trim(),
 			model: model.trim(),
-			apiKey: clearApiKey ? '' : apiKeyInput.trim(),
+			apiKey: clearApiKey ? '__clear__' : apiKeyInput.trim(),
 			botName: botName.trim(),
 			greeting: greeting.trim(),
 			systemPrompt: systemPrompt.trim(),
@@ -140,7 +140,7 @@
 			temperature = Number(res.temperature ?? 0.4);
 			allowCustomers = res.allow_customers !== false;
 			enableActions = res.enable_actions !== false;
-			apiKeyInput = res.api_key ?? '';
+			apiKeyInput = '';
 			hasApiKey = res.has_api_key;
 			apiKeyMasked = res.api_key_masked || '';
 			clearApiKey = false;
@@ -151,7 +151,7 @@
 				provider,
 				baseUrl: baseUrl.trim(),
 				model: model.trim(),
-				apiKey: apiKeyInput.trim(),
+				apiKey: '',
 				botName: botName.trim(),
 				greeting: greeting.trim(),
 				systemPrompt: systemPrompt.trim(),
@@ -170,28 +170,31 @@
 		saving = true;
 		errorMessage = null;
 		try {
+			const configPayload: Record<string, unknown> = {
+				enabled,
+				provider,
+				base_url: baseUrl.trim(),
+				model: model.trim(),
+				clear_api_key: clearApiKey,
+				bot_name: botName.trim(),
+				greeting: greeting.trim(),
+				system_prompt: systemPrompt.trim(),
+				temperature,
+				allow_customers: allowCustomers,
+				enable_actions: enableActions
+			};
+			if (apiKeyInput.trim()) {
+				configPayload.api_key = apiKeyInput.trim();
+			}
+
 			const res = await api.put<{
 				message: string;
-				api_key?: string;
 				has_api_key: boolean;
 				api_key_masked: string;
 			}>('/api/v1/ai_chat/admin/config', {
-				config: {
-					enabled,
-					provider,
-					base_url: baseUrl.trim(),
-					model: model.trim(),
-					api_key: apiKeyInput.trim(),
-					clear_api_key: clearApiKey,
-					bot_name: botName.trim(),
-					greeting: greeting.trim(),
-					system_prompt: systemPrompt.trim(),
-					temperature,
-					allow_customers: allowCustomers,
-					enable_actions: enableActions
-				}
+				config: configPayload
 			});
-			apiKeyInput = res.api_key ?? (clearApiKey ? '' : apiKeyInput.trim());
+			apiKeyInput = '';
 			hasApiKey = res.has_api_key;
 			apiKeyMasked = res.api_key_masked || '';
 			clearApiKey = false;
@@ -202,7 +205,7 @@
 				provider,
 				baseUrl: baseUrl.trim(),
 				model: model.trim(),
-				apiKey: apiKeyInput.trim(),
+				apiKey: '',
 				botName: botName.trim(),
 				greeting: greeting.trim(),
 				systemPrompt: systemPrompt.trim(),
@@ -224,14 +227,17 @@
 		testResult = null;
 		errorMessage = null;
 		try {
+			const testConfig: Record<string, unknown> = {
+				base_url: baseUrl.trim(),
+				model: model.trim()
+			};
+			if (apiKeyInput.trim()) {
+				testConfig.api_key = apiKeyInput.trim();
+			}
 			const res = await api.post<{ latency_ms: number; reply: string }>(
 				'/api/v1/ai_chat/admin/test',
 				{
-					config: {
-						base_url: baseUrl.trim(),
-						model: model.trim(),
-						api_key: apiKeyInput.trim()
-					}
+					config: testConfig
 				}
 			);
 			testResult = {
@@ -264,11 +270,13 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<h2 class="text-2xl font-bold tracking-tight">AI Assistant (Chatbot)</h2>
 				<Badge variant={enabled ? 'default' : 'outline'}>
-					{enabled ? 'Aktif' : 'Nonaktif'}
+					{enabled ? i18n.t('common.active') : i18n.t('common.inactive')}
 				</Badge>
 			</div>
 			<p class="text-sm text-muted-foreground">
-				Atur chatbot mengambang berbasis OpenAI-compatible API (Google AI Studio, 9router, OpenAI, dll).
+				{i18n.locale === 'id'
+					? 'Atur chatbot mengambang berbasis OpenAI-compatible API (Google AI Studio, 9router, OpenAI, dll).'
+					: 'Configure the floating chatbot powered by any OpenAI-compatible API (Google AI Studio, 9router, OpenAI, etc.).'}
 			</p>
 		</div>
 	</div>
@@ -299,7 +307,7 @@
 				<Card.Header class="pb-3">
 					<Card.Title class="flex items-center gap-2 text-base">
 						<Bot class="size-4 text-primary" />
-						<span>Status & Hak Akses Widget</span>
+						<span>{i18n.locale === 'id' ? 'Status & Hak Akses Widget' : 'Widget Status & Permissions'}</span>
 					</Card.Title>
 				</Card.Header>
 				<Card.Content class="grid gap-3 @lg:grid-cols-3">
@@ -312,9 +320,11 @@
 							class="mt-0.5 size-4 rounded border-input accent-primary"
 						/>
 						<span class="text-xs">
-							<span class="block font-semibold text-foreground">Aktifkan Widget Chatbot</span>
+							<span class="block font-semibold text-foreground">{i18n.locale === 'id' ? 'Aktifkan Widget Chatbot' : 'Enable Chatbot Widget'}</span>
 							<span class="text-muted-foreground">
-								Tampilkan ikon chat mengambang (bisa digeser) di seluruh halaman portal.
+								{i18n.locale === 'id'
+									? 'Tampilkan ikon chat mengambang (bisa digeser) di seluruh halaman portal.'
+									: 'Show the draggable floating chat bubble across all portal pages.'}
 							</span>
 						</span>
 					</label>
@@ -328,9 +338,11 @@
 							class="mt-0.5 size-4 rounded border-input accent-primary"
 						/>
 						<span class="text-xs">
-							<span class="block font-semibold text-foreground">Mode Tindakan Agent (Co-Pilot)</span>
+							<span class="block font-semibold text-foreground">{i18n.locale === 'id' ? 'Mode Tindakan Agent (Co-Pilot)' : 'Agent Action Mode (Co-Pilot)'}</span>
 							<span class="text-muted-foreground">
-								Izinkan AI menutup, mengubah, atau membalas tiket (wajib konfirmasi 2-langkah).
+								{i18n.locale === 'id'
+									? 'Izinkan AI menutup, mengubah, atau membalas tiket (wajib konfirmasi 2-langkah).'
+									: 'Allow AI to close, update, or reply to tickets (2-step confirmation required).'}
 							</span>
 						</span>
 					</label>
@@ -344,9 +356,11 @@
 							class="mt-0.5 size-4 rounded border-input accent-primary"
 						/>
 						<span class="text-xs">
-							<span class="block font-semibold text-foreground">Izinkan Role Customer</span>
+							<span class="block font-semibold text-foreground">{i18n.locale === 'id' ? 'Izinkan Role Customer' : 'Allow Customer Role'}</span>
 							<span class="text-muted-foreground">
-								Customer hanya dapat mengakses &amp; membuat tiket miliknya sendiri.
+								{i18n.locale === 'id'
+									? 'Customer hanya dapat mengakses & membuat tiket miliknya sendiri.'
+									: 'Customers can only view and create their own tickets.'}
 							</span>
 						</span>
 					</label>
@@ -358,10 +372,12 @@
 				<Card.Header class="pb-3">
 					<Card.Title class="flex items-center gap-2 text-base">
 						<Sparkles class="size-4 text-primary" />
-						<span>Provider & Koneksi Model AI</span>
+						<span>{i18n.locale === 'id' ? 'Provider & Koneksi Model AI' : 'AI Provider & Model Connection'}</span>
 					</Card.Title>
 					<Card.Description>
-						Pilih preset atau masukkan endpoint OpenAI-compatible buatan sendiri.
+						{i18n.locale === 'id'
+							? 'Pilih preset atau masukkan endpoint OpenAI-compatible buatan sendiri.'
+							: 'Pick a preset or enter your own OpenAI-compatible endpoint.'}
 					</Card.Description>
 				</Card.Header>
 				<Card.Content class="space-y-4">
@@ -385,7 +401,11 @@
 						<div class="flex items-start gap-2 rounded-xl border border-blue-500/25 bg-blue-500/10 p-3 text-xs text-blue-800 dark:text-blue-200">
 							<Info class="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400" />
 							<span>
-								Karena backend berjalan di dalam Docker, gunakan <code class="rounded bg-blue-500/15 px-1 font-mono">http://host.docker.internal:20128/v1</code> (bukan <code class="rounded bg-blue-500/15 px-1 font-mono">localhost</code>) agar container dapat menjangkau 9router di komputer host.
+								{#if i18n.locale === 'id'}
+									Karena backend berjalan di dalam Docker, gunakan <code class="rounded bg-blue-500/15 px-1 font-mono">http://host.docker.internal:20128/v1</code> (bukan <code class="rounded bg-blue-500/15 px-1 font-mono">localhost</code>) agar container dapat menjangkau 9router di komputer host.
+								{:else}
+									Because the backend runs inside Docker, use <code class="rounded bg-blue-500/15 px-1 font-mono">http://host.docker.internal:20128/v1</code> (not <code class="rounded bg-blue-500/15 px-1 font-mono">localhost</code>) so the container can reach 9router on the host machine.
+								{/if}
 							</span>
 						</div>
 					{/if}
@@ -400,7 +420,7 @@
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="ai-model">Nama Model</Label>
+							<Label for="ai-model">{i18n.locale === 'id' ? 'Nama Model' : 'Model Name'}</Label>
 							<Input
 								id="ai-model"
 								bind:value={model}
@@ -424,7 +444,7 @@
 										class="inline-flex items-center gap-1 text-destructive hover:underline"
 									>
 										<Trash2 class="size-3" />
-										Hapus Key
+										{i18n.locale === 'id' ? 'Hapus Key' : 'Remove Key'}
 									</button>
 								</div>
 							{:else if clearApiKey}
@@ -433,7 +453,7 @@
 									onclick={() => (clearApiKey = false)}
 									class="text-[11px] text-primary hover:underline"
 								>
-									Batal hapus key
+									{i18n.locale === 'id' ? 'Batal hapus key' : 'Cancel key removal'}
 								</button>
 							{/if}
 						</div>
@@ -446,13 +466,25 @@
 								oninput={() => {
 									if (clearApiKey && apiKeyInput.trim()) clearApiKey = false;
 								}}
-								placeholder="Tempel API key di sini (opsional untuk endpoint lokal)"
+								placeholder={hasApiKey && !clearApiKey
+									? i18n.locale === 'id'
+										? 'Biarkan kosong untuk mempertahankan API key tersimpan'
+										: 'Leave blank to keep the saved API key'
+									: i18n.locale === 'id'
+										? 'Tempel API key di sini (opsional untuk endpoint lokal)'
+										: 'Paste API key here (optional for local endpoints)'}
 								class="pr-10 font-mono text-xs"
 							/>
 							<button
 								type="button"
 								onclick={() => (showKey = !showKey)}
-								aria-label={showKey ? 'Sembunyikan API key' : 'Tampilkan API key'}
+								aria-label={showKey
+									? i18n.locale === 'id'
+										? 'Sembunyikan API key'
+										: 'Hide API key'
+									: i18n.locale === 'id'
+										? 'Tampilkan API key'
+										: 'Show API key'}
 								class="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
 							>
 								{#if showKey}
@@ -463,7 +495,9 @@
 							</button>
 						</div>
 						<p class="text-[11px] text-muted-foreground">
-							Disimpan aman di database backend & tidak pernah dikirim ke browser pengguna.
+							{i18n.locale === 'id'
+								? 'Disimpan aman di database backend & tidak pernah dikirim ke browser pengguna.'
+								: 'Stored securely in the backend database and never sent to user browsers.'}
 						</p>
 					</div>
 
@@ -476,13 +510,19 @@
 							disabled={testing || !baseUrl.trim() || !model.trim()}
 						>
 							<Zap class="mr-1.5 size-3.5 text-primary {testing ? 'animate-pulse' : ''}" />
-							{testing ? 'Menguji...' : 'Tes Koneksi AI'}
+							{testing
+								? i18n.locale === 'id'
+									? 'Menguji...'
+									: 'Testing...'
+								: i18n.locale === 'id'
+									? 'Tes Koneksi AI'
+									: 'Test AI Connection'}
 						</Button>
 
 						{#if testResult?.ok}
 							<span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
 								<CheckCircle2 class="size-3.5" />
-								Terhubung ({testResult.latency} ms): "{testResult.reply}"
+								{i18n.locale === 'id' ? 'Terhubung' : 'Connected'} ({testResult.latency} ms): "{testResult.reply}"
 							</span>
 						{:else if testResult && !testResult.ok}
 							<span class="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
@@ -497,17 +537,17 @@
 			<!-- Identitas & Persona Bot -->
 			<Card.Root>
 				<Card.Header class="pb-3">
-					<Card.Title class="text-base">Identitas & Persona Asisten</Card.Title>
+					<Card.Title class="text-base">{i18n.locale === 'id' ? 'Identitas & Persona Asisten' : 'Assistant Identity & Persona'}</Card.Title>
 				</Card.Header>
 				<Card.Content class="space-y-4">
 					<div class="grid gap-4 @lg:grid-cols-2">
 						<div class="space-y-1.5">
-							<Label for="ai-bot-name">Nama Bot</Label>
-							<Input id="ai-bot-name" bind:value={botName} maxlength={40} placeholder="Asisten AI" />
+							<Label for="ai-bot-name">{i18n.locale === 'id' ? 'Nama Bot' : 'Bot Name'}</Label>
+							<Input id="ai-bot-name" bind:value={botName} maxlength={40} placeholder={i18n.locale === 'id' ? 'Asisten AI' : 'AI Assistant'} />
 						</div>
 						<div class="space-y-1.5">
 							<div class="flex items-center justify-between">
-								<Label for="ai-temp">Kreativitas (Temperature)</Label>
+								<Label for="ai-temp">{i18n.locale === 'id' ? 'Kreativitas (Temperature)' : 'Creativity (Temperature)'}</Label>
 								<span class="font-mono text-xs text-muted-foreground">{temperature.toFixed(1)}</span>
 							</div>
 							<input
@@ -523,16 +563,18 @@
 					</div>
 
 					<div class="space-y-1.5">
-						<Label for="ai-greeting">Pesan Sapaan Awal</Label>
+						<Label for="ai-greeting">{i18n.locale === 'id' ? 'Pesan Sapaan Awal' : 'Initial Greeting Message'}</Label>
 						<Input
 							id="ai-greeting"
 							bind:value={greeting}
-							placeholder="Halo! Ada yang bisa saya bantu seputar tiket atau aplikasi ini?"
+							placeholder={i18n.locale === 'id'
+								? 'Halo! Ada yang bisa saya bantu seputar tiket atau aplikasi ini?'
+								: 'Hi! How can I help you with your tickets or this portal?'}
 						/>
 					</div>
 
 					<div class="space-y-1.5">
-						<Label for="ai-system">Instruksi Sistem (System Prompt)</Label>
+						<Label for="ai-system">{i18n.locale === 'id' ? 'Instruksi Sistem (System Prompt)' : 'System Prompt'}</Label>
 						<textarea
 							id="ai-system"
 							rows="4"
@@ -546,7 +588,7 @@
 			<div class="flex justify-end">
 				<Button type="submit" disabled={saving || !isDirty}>
 					<Save class="mr-2 size-4" />
-					{saving ? 'Menyimpan...' : isDirty ? 'Simpan Konfigurasi AI' : 'Tersimpan'}
+					{saving ? i18n.t('common.saving') : isDirty ? (i18n.locale === 'id' ? 'Simpan Konfigurasi AI' : 'Save AI Configuration') : i18n.t('common.saved')}
 				</Button>
 			</div>
 		</form>

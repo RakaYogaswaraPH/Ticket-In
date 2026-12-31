@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { formatPriorityLabel } from '#lib/utils.js';
+	import { formatPriorityLabel, formatStateLabel } from '#lib/utils.js';
 	import type { ZammadTicket } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -43,7 +44,12 @@
 				tickets = Array.isArray(res) ? res : [];
 			}
 		} catch (err) {
-			errorMessage = err instanceof ApiError ? err.message : 'Gagal memuat daftar tiket.';
+			errorMessage =
+				err instanceof ApiError
+					? err.message
+					: i18n.locale === 'id'
+						? 'Gagal memuat daftar tiket.'
+						: 'Failed to load tickets.';
 			tickets = [];
 		} finally {
 			loading = false;
@@ -78,13 +84,13 @@
 		if (rawOwner && rawOwner !== '-') return rawOwner;
 		const updater = (t.updated_by || '').trim();
 		if (updater && updater !== '-' && updater !== t.customer) return updater;
-		return 'Belum ditugaskan';
+		return i18n.locale === 'id' ? 'Belum ditugaskan' : 'Unassigned';
 	}
 
 	function formatDate(iso: string): string {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString('id-ID', {
+		return d.toLocaleString(i18n.locale === 'id' ? 'id-ID' : 'en-US', {
 			day: '2-digit',
 			month: 'short',
 			year: 'numeric',
@@ -104,26 +110,28 @@
 </script>
 
 <svelte:head>
-	<title>Daftar Tiket — {branding.config.app_name}</title>
+	<title>{i18n.locale === 'id' ? 'Daftar Tiket' : 'Tickets'} — {branding.config.app_name}</title>
 </svelte:head>
 
 <div class="space-y-6">
 	<div class="flex flex-col gap-3 @lg:flex-row @lg:items-center @lg:justify-between">
 		<div class="min-w-0 flex-1">
-			<h2 class="text-2xl font-bold tracking-tight">Daftar Tiket</h2>
+			<h2 class="text-2xl font-bold tracking-tight">{i18n.locale === 'id' ? 'Daftar Tiket' : 'Tickets'}</h2>
 			<p class="text-sm text-muted-foreground">
-				Kelola dan pantau tiket layanan IT Helpdesk.
+				{i18n.locale === 'id'
+					? 'Kelola dan pantau tiket layanan IT Helpdesk.'
+					: 'Manage and monitor IT Helpdesk support tickets.'}
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" onclick={loadTickets} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
-				Refresh
+				{i18n.locale === 'id' ? 'Refresh' : 'Refresh'}
 			</Button>
 			{#if !auth.isAgent}
 				<Button href="/tickets/new" size="sm">
 					<Plus class="mr-2 size-4" />
-					Buat Tiket
+					{i18n.locale === 'id' ? 'Buat Tiket' : 'New Ticket'}
 				</Button>
 			{/if}
 		</div>
@@ -140,15 +148,15 @@
 	{/if}
 
 	<!-- Unified Filter + Searchbar + Ticket Table Card -->
-	<Card.Root>
-		<Card.Header class="flex flex-col gap-3 border-b pb-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+	<Card.Root class="gap-0 py-4">
+		<Card.Header class="flex flex-col gap-3 border-b pb-3.5 @3xl:flex-row @3xl:items-center @3xl:justify-between">
 			<div class="flex flex-wrap gap-1.5">
 				{#each [
-					{ key: 'all', label: 'Semua' },
-					{ key: 'new', label: 'New' },
-					{ key: 'open', label: 'Open' },
-					{ key: 'pending', label: 'Pending' },
-					{ key: 'closed', label: 'Closed' }
+					{ key: 'all', label: i18n.locale === 'id' ? 'Semua' : 'All' },
+					{ key: 'new', label: formatStateLabel('new') },
+					{ key: 'open', label: formatStateLabel('open') },
+					{ key: 'pending', label: formatStateLabel('pending') },
+					{ key: 'closed', label: formatStateLabel('closed') }
 				] as tab (tab.key)}
 					<Button
 						size="sm"
@@ -171,15 +179,15 @@
 				<Input
 					type="text"
 					bind:value={searchQuery}
-					placeholder="Cari nomor atau judul tiket..."
+					placeholder={i18n.locale === 'id' ? 'Cari nomor atau judul tiket...' : 'Search ticket number or title...'}
 				/>
-				<Button type="submit" variant="secondary" size="icon" aria-label="Cari">
+				<Button type="submit" variant="secondary" size="icon" aria-label={i18n.locale === 'id' ? 'Cari' : 'Search'}>
 					<Search class="size-4" />
 				</Button>
 			</form>
 		</Card.Header>
 
-		<Card.Content class="pt-4">
+		<Card.Content class="pt-3">
 			{#if loading}
 				<div class="space-y-3 py-2">
 					{#each [1, 2, 3, 4, 5] as row (row)}
@@ -196,26 +204,38 @@
 					{/each}
 				</div>
 			{:else if filteredTickets.length === 0}
+				{@const hasFilterOrSearch = statusFilter !== 'all' || Boolean(searchQuery.trim())}
 				<div class="animate-brisk-fade-up flex flex-col items-center justify-center gap-2 py-12 text-center">
 					<Ticket class="size-8 text-muted-foreground" />
-					<p class="text-sm font-medium">Tidak ada tiket ditemukan</p>
-					<p class="text-xs text-muted-foreground">
-						Coba ubah filter status atau kata kunci pencarian.
-					</p>
+					{#if hasFilterOrSearch}
+						<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Tidak ada tiket ditemukan' : 'No tickets found'}</p>
+						<p class="text-xs text-muted-foreground">
+							{i18n.locale === 'id'
+								? 'Coba ubah filter status atau kata kunci pencarian.'
+								: 'Try adjusting the status filter or search keywords.'}
+						</p>
+					{:else}
+						<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada tiket' : 'No tickets yet'}</p>
+						<p class="text-xs text-muted-foreground">
+							{i18n.locale === 'id'
+								? 'Tiket masuk akan langsung muncul di sini.'
+								: 'Incoming tickets will appear here automatically.'}
+						</p>
+					{/if}
 				</div>
 			{:else}
 				<div class="animate-brisk-fade-up overflow-x-auto">
 					<table class="w-full min-w-[680px] text-left text-sm">
 						<thead class="border-b text-xs whitespace-nowrap text-muted-foreground uppercase">
 							<tr>
-								<th class="w-12 py-2 pr-3">No.</th>
-								<th class="min-w-[200px] py-2 pr-4">Tiket</th>
-								<th class="py-2 pr-4">Status</th>
-								<th class="py-2 pr-4">Prioritas</th>
-								<th class="py-2 pr-4">Group</th>
-								<th class="py-2 pr-4">Customer</th>
-								<th class="py-2 pr-4">Agent</th>
-								<th class="py-2 text-right">Diperbarui</th>
+								<th class="w-12 py-2 pr-3">{i18n.locale === 'id' ? 'No.' : 'No.'}</th>
+								<th class="min-w-[200px] py-2 pr-4">{i18n.locale === 'id' ? 'Tiket' : 'Ticket'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Status' : 'Status'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Prioritas' : 'Priority'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Group' : 'Group'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Customer' : 'Customer'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Agent' : 'Agent'}</th>
+								<th class="py-2 text-right">{i18n.locale === 'id' ? 'Diperbarui' : 'Updated'}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y">
@@ -223,14 +243,14 @@
 								<tr class="hover:bg-muted/40">
 									<td class="py-3 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{idx + 1}</td>
 									<td class="py-3 pr-4">
-										<a href="/tickets/{t.id}" class="block hover:underline">
+										<a href="/tickets/{t.id}" class="block no-underline transition-colors hover:text-primary">
 											<span class="font-semibold text-primary">#{t.number}</span>
 											<span class="block max-w-xs truncate text-foreground">{t.title}</span>
 										</a>
 									</td>
 									<td class="py-3 pr-4 whitespace-nowrap">
-										<Badge variant={stateBadgeVariant(t.state)} class="capitalize">
-											{t.state ?? 'open'}
+										<Badge variant={stateBadgeVariant(t.state)}>
+											{formatStateLabel(t.state ?? 'open')}
 										</Badge>
 									</td>
 									<td class="py-3 pr-4 text-xs whitespace-nowrap">{formatPriorityLabel(t.priority)}</td>
@@ -253,7 +273,7 @@
 
 				{#if !searchQuery.trim()}
 					<div class="mt-4 flex items-center justify-between border-t pt-4 text-sm">
-						<span class="text-muted-foreground">Halaman {pageNum}</span>
+						<span class="text-muted-foreground">{i18n.locale === 'id' ? 'Halaman' : 'Page'} {pageNum}</span>
 						<div class="flex gap-2">
 							<Button
 								variant="outline"
@@ -264,7 +284,7 @@
 									void loadTickets();
 								}}
 							>
-								Sebelumnya
+								{i18n.locale === 'id' ? 'Sebelumnya' : 'Previous'}
 							</Button>
 							<Button
 								variant="outline"
@@ -275,7 +295,7 @@
 									void loadTickets();
 								}}
 							>
-								Berikutnya
+								{i18n.locale === 'id' ? 'Berikutnya' : 'Next'}
 							</Button>
 						</div>
 					</div>

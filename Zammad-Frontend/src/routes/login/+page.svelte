@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { fade, fly } from 'svelte/transition';
+	import { fade, fly, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { branding, getLogoIconSvg } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { isDesktopModeForced, isMobileDevice } from '#lib/utils/mobile.js';
 	import { loginSchema } from '#lib/schemas/security.js';
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
@@ -23,6 +24,33 @@
 	const cfg = $derived(branding.config);
 	const isDark = $derived(cfg.login_theme === 'dark');
 	const hasCustomLogo = $derived(cfg.logo_mode === 'image' && Boolean(cfg.logo_data_url));
+
+	function formatLoginError(raw: string | null): string | null {
+		if (!raw) return null;
+		const msg = raw.trim();
+		const lower = msg.toLowerCase();
+		if (lower.includes('login failed') || lower.includes('double-checked your credentials') || lower.includes('invalid')) {
+			return 'Email/username atau kata sandi salah. Silakan periksa kembali akun Anda.';
+		}
+		if (lower.includes('csrf')) {
+			return 'Sesi halaman telah kedaluwarsa. Silakan muat ulang halaman lalu coba masuk kembali.';
+		}
+		if (lower.includes('already logged') || lower.includes('perangkat lain') || lower.includes('sesi aktif')) {
+			return 'Akun ini sedang aktif di perangkat atau browser lain. Silakan keluar terlebih dahulu.';
+		}
+		if (lower.includes('too many') || lower.includes('rate limit') || lower.includes('try again later')) {
+			return 'Terlalu banyak percobaan masuk yang gagal. Silakan tunggu beberapa saat lalu coba lagi.';
+		}
+		if (lower.includes('disabled') || lower.includes('inactive') || lower.includes('nonaktif')) {
+			return 'Akun Anda sedang dinonaktifkan. Silakan hubungi administrator.';
+		}
+		if (lower.includes('verification') || lower.includes('not verified')) {
+			return 'Akun Anda belum terverifikasi. Silakan periksa email verifikasi Anda.';
+		}
+		return msg;
+	}
+
+	const displayError = $derived(formatLoginError(validationError || auth.error));
 
 	function tileHexPoints(cx: number, cy: number, r = 31): string {
 		const pts: string[] = [];
@@ -64,11 +92,11 @@
 </script>
 
 <svelte:head>
-	<title>{branding.pageTitle('Masuk')}</title>
+	<title>{branding.pageTitle(i18n.t('login.signIn'))}</title>
 </svelte:head>
 
 <div
-	class="relative min-h-dvh overflow-hidden {isDark
+	class="relative min-h-dvh overflow-x-clip {isDark
 		? 'bg-[#121215] text-[#FAF9F6]'
 		: 'bg-background text-foreground'}"
 	data-login-theme={cfg.login_theme}
@@ -156,16 +184,19 @@
 					</div>
 
 					<form novalidate onsubmit={handleSubmit} class="space-y-3.5">
-						{#if validationError || auth.error}
-							<div
-								role="alert"
-								transition:fade={{ duration: 160 }}
-								class="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-xs {isDark
-									? 'text-red-300'
-									: 'text-red-700'}"
-							>
-								<AlertCircle class="mt-0.5 size-4 shrink-0 text-red-500" />
-								<span>{validationError || auth.error}</span>
+						{#if displayError}
+							<div transition:slide={{ duration: 260, easing: cubicOut }} class="overflow-hidden">
+								<div
+									role="alert"
+									in:fly={{ y: -6, duration: 260, easing: cubicOut }}
+									out:fade={{ duration: 180 }}
+									class="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-xs leading-relaxed {isDark
+										? 'text-red-300'
+										: 'text-red-700'}"
+								>
+									<AlertCircle class="mt-0.5 size-4 shrink-0 text-red-500" />
+									<span>{displayError}</span>
+								</div>
 							</div>
 						{/if}
 
@@ -174,7 +205,7 @@
 								for="m-username"
 								class="text-xs font-medium {isDark ? 'text-zinc-300' : 'text-foreground'}"
 							>
-								Email atau Username
+								{i18n.t('login.usernameLabel')}
 							</Label>
 							<input
 								id="m-username"
@@ -194,7 +225,7 @@
 								for="m-password"
 								class="text-xs font-medium {isDark ? 'text-zinc-300' : 'text-foreground'}"
 							>
-								Kata Sandi
+								{i18n.t('login.passwordLabel')}
 							</Label>
 							<div class="relative">
 								<input
@@ -237,7 +268,7 @@
 									disabled={auth.loading}
 									class="size-4 rounded border-input accent-primary"
 								/>
-								<span>Ingat sesi saya</span>
+								<span>{i18n.t('login.rememberMe')}</span>
 							</label>
 						</div>
 
@@ -248,12 +279,12 @@
 						>
 							{#if loginSuccess}
 								<CheckCircle2 class="mr-2 size-4" />
-								<span>Berhasil masuk...</span>
+								<span>{i18n.t('login.success')}</span>
 							{:else if auth.loading}
 								<Loader2 class="mr-2 size-4 animate-spin" />
-								<span>Memverifikasi...</span>
+								<span>{i18n.t('login.verifying')}</span>
 							{:else}
-								<span>Masuk</span>
+								<span>{i18n.t('login.signIn')}</span>
 								<ArrowRight
 									class="ml-2 size-4 transition-transform duration-200 group-hover:translate-x-0.5"
 								/>
@@ -341,16 +372,19 @@
 					</div>
 
 					<form novalidate onsubmit={handleSubmit} class="space-y-4">
-						{#if validationError || auth.error}
-							<div
-								role="alert"
-								transition:fade={{ duration: 160 }}
-								class="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs {isDark
-									? 'text-red-300'
-									: 'text-red-700'}"
-							>
-								<AlertCircle class="mt-0.5 size-4 shrink-0 text-red-500" />
-								<span>{validationError || auth.error}</span>
+						{#if displayError}
+							<div transition:slide={{ duration: 260, easing: cubicOut }} class="overflow-hidden">
+								<div
+									role="alert"
+									in:fly={{ y: -6, duration: 260, easing: cubicOut }}
+									out:fade={{ duration: 180 }}
+									class="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-relaxed {isDark
+										? 'text-red-300'
+										: 'text-red-700'}"
+								>
+									<AlertCircle class="mt-0.5 size-4 shrink-0 text-red-500" />
+									<span>{displayError}</span>
+								</div>
 							</div>
 						{/if}
 
@@ -359,7 +393,7 @@
 								for="d-username"
 								class="text-xs font-medium {isDark ? 'text-zinc-300' : 'text-foreground'}"
 							>
-								Email atau Username
+								{i18n.t('login.usernameLabel')}
 							</Label>
 							<input
 								id="d-username"
@@ -368,7 +402,7 @@
 								placeholder="nama@instansi.id"
 								autocomplete="username"
 								disabled={auth.loading}
-								class="flex h-10 w-full rounded-xl border px-3.5 py-2 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 {isDark
+								class="flex h-11 w-full rounded-xl border px-3.5 py-2 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 {isDark
 									? 'login-input-dark border-white/10 bg-[#111114]/90 text-[#FAF9F6] placeholder:text-zinc-500'
 									: 'border-input bg-background text-foreground placeholder:text-muted-foreground'}"
 							/>
@@ -379,7 +413,7 @@
 								for="d-password"
 								class="text-xs font-medium {isDark ? 'text-zinc-300' : 'text-foreground'}"
 							>
-								Kata Sandi
+								{i18n.t('login.passwordLabel')}
 							</Label>
 							<div class="relative">
 								<input
@@ -389,7 +423,7 @@
 									placeholder="••••••••"
 									autocomplete="current-password"
 									disabled={auth.loading}
-									class="flex h-10 w-full rounded-xl border py-2 pr-10 pl-3.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 {isDark
+									class="flex h-11 w-full rounded-xl border py-2 pr-11 pl-3.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 {isDark
 										? 'login-input-dark border-white/10 bg-[#111114]/90 text-[#FAF9F6] placeholder:text-zinc-500'
 										: 'border-input bg-background text-foreground placeholder:text-muted-foreground'}"
 								/>
@@ -397,7 +431,7 @@
 									type="button"
 									onclick={() => (showPassword = !showPassword)}
 									aria-label={showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
-									class="absolute inset-y-0 right-0 flex items-center px-3 transition-colors {isDark
+									class="absolute inset-y-0 right-0 flex min-w-11 items-center justify-center px-3 transition-colors {isDark
 										? 'text-zinc-500 hover:text-zinc-200'
 										: 'text-muted-foreground hover:text-foreground'}"
 								>
@@ -422,23 +456,23 @@
 									disabled={auth.loading}
 									class="size-3.5 rounded border-input accent-primary"
 								/>
-								<span>Ingat sesi saya</span>
+								<span>{i18n.t('login.rememberMe')}</span>
 							</label>
 						</div>
 
 						<Button
 							type="submit"
 							disabled={auth.loading || loginSuccess}
-							class="group mt-1 h-10 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all duration-300 hover:bg-brand-hover"
+							class="group mt-1 h-11 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all duration-300 hover:bg-brand-hover"
 						>
 							{#if loginSuccess}
 								<CheckCircle2 class="mr-2 size-4" />
-								<span>Berhasil masuk...</span>
+								<span>{i18n.t('login.success')}</span>
 							{:else if auth.loading}
 								<Loader2 class="mr-2 size-4 animate-spin" />
-								<span>Memverifikasi...</span>
+								<span>{i18n.t('login.verifying')}</span>
 							{:else}
-								<span>Masuk</span>
+								<span>{i18n.t('login.signIn')}</span>
 								<ArrowRight
 									class="ml-2 size-4 transition-transform duration-200 group-hover:translate-x-0.5"
 								/>

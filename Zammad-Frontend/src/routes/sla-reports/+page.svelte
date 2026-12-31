@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
+	import { formatPriorityLabel } from '#lib/utils.js';
 	import type {
 		SlaChartData,
 		SlaFiltersMeta,
@@ -159,6 +161,47 @@
 		}));
 	});
 
+	function formatMinutesHuman(totalMinutes: number): string {
+		const rounded = Math.max(0, Math.round(totalMinutes));
+		const days = Math.floor(rounded / 1440);
+		const hours = Math.floor((rounded % 1440) / 60);
+		const minutes = rounded % 60;
+		const isId = i18n.locale === 'id';
+		const parts: string[] = [];
+
+		if (days > 0) parts.push(`${days} ${isId ? 'hari' : days === 1 ? 'day' : 'days'}`);
+		if (hours > 0) parts.push(`${hours} ${isId ? 'jam' : hours === 1 ? 'hour' : 'hours'}`);
+		if (minutes > 0 || parts.length === 0) {
+			parts.push(`${minutes} ${isId ? 'menit' : minutes === 1 ? 'minute' : 'minutes'}`);
+		}
+		return parts.join(' ');
+	}
+
+	function localizeDurationHuman(raw?: string): string {
+		if (!raw) return '—';
+		if (i18n.locale === 'id') return raw;
+		return raw
+			.replace(/\b(\d+)\s*hr\b/gi, (_, n) => `${n} d`)
+			.replace(/\b(\d+)\s*hari\b/gi, (_, n) => `${n} ${Number(n) === 1 ? 'day' : 'days'}`)
+			.replace(/\b(\d+)\s*jam\b/gi, (_, n) => `${n} ${Number(n) === 1 ? 'hour' : 'hours'}`)
+			.replace(/\b(\d+)\s*j\b/gi, (_, n) => `${n} h`)
+			.replace(/\b(\d+)\s*mnt\b/gi, (_, n) => `${n} min`)
+			.replace(/\b(\d+)\s*menit\b/gi, (_, n) => `${n} min`)
+			.replace(/\b(\d+)\s*dtk\b/gi, (_, n) => `${n} s`);
+	}
+
+	function localizeSopLabel(raw?: string): string {
+		if (!raw) return '';
+		if (i18n.locale === 'id') return raw;
+		return raw
+			.replace(/\b(\d+)\s*Hari\b/gi, (_, n) => `${n} ${Number(n) === 1 ? 'Day' : 'Days'}`)
+			.replace(/\bHari\b/gi, 'Days')
+			.replace(/\b(\d+)\s*Jam\b/gi, (_, n) => `${n} ${Number(n) === 1 ? 'Hour' : 'Hours'}`)
+			.replace(/\bJam\b/gi, 'Hours')
+			.replace(/\bMenit\b/gi, 'Min')
+			.replace(/\bDetik\b/gi, 'Sec');
+	}
+
 	function sopBarClass(color?: string): string {
 		switch (color) {
 			case 'emerald':
@@ -192,7 +235,7 @@
 </script>
 
 <svelte:head>
-	<title>Laporan Pelayanan — {branding.config.app_name}</title>
+	<title>{i18n.t('sla.title')} — {branding.config.app_name}</title>
 </svelte:head>
 
 {#if !auth.isAgent}
@@ -200,10 +243,12 @@
 		<Card.Header>
 			<Card.Title class="flex items-center gap-2 text-destructive">
 				<ShieldAlert class="size-5" />
-				<span>Akses Terbatas</span>
+				<span>{i18n.locale === 'id' ? 'Akses Terbatas' : 'Restricted Access'}</span>
 			</Card.Title>
 			<Card.Description>
-				Halaman Laporan Pelayanan hanya tersedia untuk Agent dan Administrator.
+				{i18n.locale === 'id'
+					? 'Halaman Laporan Pelayanan hanya tersedia untuk Agent dan Administrator.'
+					: 'The Service Time Report page is only available to Agents and Administrators.'}
 			</Card.Description>
 		</Card.Header>
 	</Card.Root>
@@ -211,9 +256,9 @@
 	<div class="space-y-6">
 		<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 			<div class="min-w-0 flex-1">
-				<h2 class="text-2xl font-bold tracking-tight">Laporan Pelayanan</h2>
+				<h2 class="text-2xl font-bold tracking-tight">{i18n.t('sla.title')}</h2>
 				<p class="text-sm text-muted-foreground">
-					Analisis waktu tanggap, durasi penyelesaian tiket, dan tren harian (WIB).
+					{i18n.t('sla.subtitle')}
 				</p>
 			</div>
 			<Button
@@ -229,8 +274,8 @@
 		</div>
 
 		<!-- Filter Bar -->
-		<Card.Root>
-			<Card.Content class="pt-6">
+		<Card.Root class="py-4">
+			<Card.Content class="px-5">
 				<form
 					onsubmit={(e) => {
 						e.preventDefault();
@@ -239,42 +284,42 @@
 					class="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-6"
 				>
 					<div class="space-y-1.5">
-						<Label for="from">Dari Tanggal</Label>
+						<Label for="from">{i18n.t('sla.fromDate')}</Label>
 						<Input id="from" type="date" bind:value={fromDate} />
 					</div>
 					<div class="space-y-1.5">
-						<Label for="to">Sampai Tanggal</Label>
+						<Label for="to">{i18n.t('sla.toDate')}</Label>
 						<Input id="to" type="date" bind:value={toDate} />
 					</div>
 					<div class="space-y-1.5">
-						<Label for="group">Group</Label>
+						<Label for="group">{i18n.t('sla.group')}</Label>
 						<select
 							id="group"
 							bind:value={groupId}
 							class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
 						>
-							<option value="">Semua Group</option>
+							<option value="">{i18n.t('sla.allGroups')}</option>
 							{#each meta.groups as g (g.id)}
 								<option value={String(g.id)}>{g.name}</option>
 							{/each}
 						</select>
 					</div>
 					<div class="space-y-1.5">
-						<Label for="priority">Prioritas</Label>
+						<Label for="priority">{i18n.t('sla.priority')}</Label>
 						<select
 							id="priority"
 							bind:value={priorityId}
 							class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
 						>
-							<option value="">Semua Prioritas</option>
+							<option value="">{i18n.t('sla.allPriorities')}</option>
 							{#each meta.priorities as p (p.id)}
-								<option value={String(p.id)}>{p.name}</option>
+								<option value={String(p.id)}>{formatPriorityLabel(p.name)}</option>
 							{/each}
 						</select>
 					</div>
 					<div class="space-y-1.5">
-						<Label for="query">Cari Tiket</Label>
-						<Input id="query" type="text" bind:value={query} placeholder="Nomor / judul..." />
+						<Label for="query">{i18n.t('sla.searchTicket')}</Label>
+						<Input id="query" type="text" bind:value={query} placeholder={i18n.t('sla.searchPlaceholder')} />
 					</div>
 					<div class="flex items-end gap-2">
 						<Button type="submit" class="flex-1" disabled={loading}>
@@ -300,78 +345,84 @@
 		{/if}
 
 		<!-- Summary KPIs -->
-		<div class="grid gap-4 @md:grid-cols-2 @4xl:grid-cols-4">
+		<div class="grid gap-3.5 @md:grid-cols-2 @4xl:grid-cols-4">
 			{#if loading && !summary}
 				{#each [1, 2, 3, 4] as kpi (kpi)}
-					<Card.Root class="flex h-full flex-col justify-between">
-						<Card.Header class="space-y-2 pb-2">
-							<Skeleton class="h-4 w-28" />
-							<Skeleton class="h-7 w-20" />
+					<Card.Root class="flex h-full flex-col justify-between gap-2 py-3.5">
+						<Card.Header class="space-y-1.5 px-4 pb-0">
+							<Skeleton class="h-3.5 w-28" />
+							<Skeleton class="h-6 w-20" />
 						</Card.Header>
-						<Card.Content class="pt-0"><Skeleton class="h-3 w-36" /></Card.Content>
+						<Card.Content class="px-4 pt-0"><Skeleton class="h-3 w-36" /></Card.Content>
 					</Card.Root>
 				{/each}
 			{:else}
-			<Card.Root class="flex h-full flex-col justify-between">
-				<Card.Header class="pb-2">
-					<Card.Description>Total Tiket Selesai</Card.Description>
+			<Card.Root class="flex h-full flex-col justify-between gap-1.5 py-3.5">
+				<Card.Header class="gap-1 px-4 pb-0">
+					<Card.Description class="text-xs">{i18n.t('sla.totalClosed')}</Card.Description>
 					<Card.Title class="text-2xl font-bold tracking-tight tabular-nums">
 						{summary ? summary.total_closed.toLocaleString('id-ID') : '—'}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="pt-0 text-xs text-muted-foreground">
-					{summary ? `${summary.under_1_hour_count} tiket selesai < 1 jam` : 'Memuat...'}
+				<Card.Content class="px-4 pt-0 text-xs text-muted-foreground">
+					{summary
+						? i18n.locale === 'id'
+							? `${summary.total_closed.toLocaleString('id-ID')} tiket selesai`
+							: `${summary.total_closed.toLocaleString('en-US')} ${summary.total_closed === 1 ? 'ticket' : 'tickets'} closed`
+						: i18n.t('common.loading')}
 				</Card.Content>
 			</Card.Root>
 
-			<Card.Root class="flex h-full flex-col justify-between">
-				<Card.Header class="pb-2">
-					<Card.Description>Rata-Rata Durasi</Card.Description>
+			<Card.Root class="flex h-full flex-col justify-between gap-1.5 py-3.5">
+				<Card.Header class="gap-1 px-4 pb-0">
+					<Card.Description class="text-xs">{i18n.t('sla.avgDuration')}</Card.Description>
 					<Card.Title
 						class="truncate text-2xl font-bold tracking-tight tabular-nums"
-						title={summary ? summary.average_duration_human : ''}
+						title={summary ? localizeDurationHuman(summary.average_duration_human) : ''}
 					>
-						{summary ? summary.average_duration_human : '—'}
+						{summary ? localizeDurationHuman(summary.average_duration_human) : '—'}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="pt-0 text-xs text-muted-foreground">
-					{summary ? `${summary.average_duration_min} menit rata-rata` : 'Memuat...'}
+				<Card.Content class="px-4 pt-0 text-xs text-muted-foreground">
+					{summary ? i18n.t('sla.avgMinutes', { count: summary.average_duration_min }) : i18n.t('common.loading')}
 				</Card.Content>
 			</Card.Root>
 
-			<Card.Root class="flex h-full flex-col justify-between">
-				<Card.Header class="pb-2">
-					<Card.Description>Tercepat / Terlama</Card.Description>
+			<Card.Root class="flex h-full flex-col justify-between gap-1.5 py-3.5">
+				<Card.Header class="gap-1 px-4 pb-0">
+					<Card.Description class="text-xs">{i18n.t('sla.minMax')}</Card.Description>
 					<Card.Title
 						class="flex items-baseline gap-1.5 overflow-hidden text-xl font-bold tracking-tight whitespace-nowrap tabular-nums"
-						title={summary ? `${summary.min_duration_human} / ${summary.max_duration_human}` : ''}
+						title={summary
+							? `${localizeDurationHuman(summary.min_duration_human)} / ${localizeDurationHuman(summary.max_duration_human)}`
+							: ''}
 					>
 						{#if summary}
-							<span class="truncate">{summary.min_duration_human}</span>
+							<span class="truncate">{localizeDurationHuman(summary.min_duration_human)}</span>
 							<span class="shrink-0 font-normal text-muted-foreground/60">/</span>
-							<span class="truncate">{summary.max_duration_human}</span>
+							<span class="truncate">{localizeDurationHuman(summary.max_duration_human)}</span>
 						{:else}
 							<span>—</span>
 						{/if}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="pt-0 text-xs text-muted-foreground">
-					Rentang durasi penyelesaian
+				<Card.Content class="px-4 pt-0 text-xs text-muted-foreground">
+					{i18n.t('sla.rangeDesc')}
 				</Card.Content>
 			</Card.Root>
 
-			<Card.Root class="flex h-full flex-col justify-between">
-				<Card.Header class="pb-2">
-					<Card.Description>
-						Tingkat Pelayanan ({summary?.target_label ?? '≤ 24 Jam'})
+			<Card.Root class="flex h-full flex-col justify-between gap-1.5 py-3.5">
+				<Card.Header class="gap-1 px-4 pb-0">
+					<Card.Description class="text-xs">
+						{i18n.t('sla.serviceLevel')} ({localizeSopLabel(summary?.target_label ?? '≤ 24 Jam')})
 					</Card.Description>
 					<Card.Title class="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums">
-						{summary ? `${summary.sla_compliance_rate}%` : '—'}
+						{summary ? `${summary.total_closed === 0 ? 0 : summary.sla_compliance_rate}%` : '—'}
 					</Card.Title>
 				</Card.Header>
-				<Card.Content class="pt-0 text-xs text-muted-foreground">
+				<Card.Content class="px-4 pt-0 text-xs text-muted-foreground">
 					{summary
-						? `${summary.within_target_count ?? summary.under_24_hours_count} dari ${summary.total_closed} tiket`
+						? i18n.t('sla.ofTickets', { done: summary.within_target_count ?? summary.under_24_hours_count, total: summary.total_closed })
 						: ''}
 				</Card.Content>
 			</Card.Root>
@@ -383,14 +434,16 @@
 			<div class="grid gap-4 @4xl:grid-cols-2">
 				<Card.Root>
 					<Card.Header>
-						<Card.Title class="text-base">Distribusi Durasi Pengerjaan</Card.Title>
+						<Card.Title class="text-base">{i18n.t('sla.distribution')}</Card.Title>
 					</Card.Header>
 					<Card.Content class="space-y-3">
 						{#each distributionItems as item (item.label)}
 							<div class="space-y-1">
 								<div class="flex justify-between text-xs">
-									<span class="font-medium">{item.label}</span>
-									<span class="text-muted-foreground">{item.count} tiket</span>
+									<span class="font-medium">{localizeSopLabel(item.label)}</span>
+									<span class="text-muted-foreground">
+										{item.count} {i18n.locale === 'id' ? 'tiket' : item.count === 1 ? 'ticket' : 'tickets'}
+									</span>
 								</div>
 								<div class="h-2.5 w-full overflow-hidden rounded-full bg-muted">
 									<div
@@ -403,14 +456,20 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root>
+				<Card.Root class="flex h-full flex-col">
 					<Card.Header>
-						<Card.Title class="text-base">Tren Rata-Rata Harian</Card.Title>
-						<Card.Description>Rata-rata durasi penyelesaian (menit) per tanggal</Card.Description>
+						<Card.Title class="text-base">{i18n.t('sla.dailyTrend')}</Card.Title>
+						<Card.Description>
+							{i18n.locale === 'id'
+								? 'Rata-rata durasi penyelesaian per tanggal'
+								: 'Average resolution duration per date'}
+						</Card.Description>
 					</Card.Header>
-					<Card.Content>
+					<Card.Content class="flex flex-1 flex-col">
 						{#if chartData.daily_trend.labels.length === 0}
-							<p class="py-8 text-center text-sm text-muted-foreground">Belum ada data tren.</p>
+							<div class="flex min-h-32 flex-1 items-center justify-center text-center text-sm text-muted-foreground">
+								{i18n.locale === 'id' ? 'Belum ada data' : 'No data yet'}
+							</div>
 						{:else}
 							<div class="flex h-40 items-end gap-1.5 overflow-x-auto pb-2">
 								{#each chartData.daily_trend.labels as label, idx (label)}
@@ -420,7 +479,7 @@
 										<div
 											class="w-full rounded-t bg-blue-600/80 transition-all hover:bg-blue-600"
 											style="height: {Math.max(8, (mins / maxDailyMinutes) * 110)}px"
-											title="{label}: {mins} mnt ({cnt} tiket)"
+											title="{label}: {formatMinutesHuman(mins)} ({i18n.locale === 'id' ? `${cnt} tiket` : `${cnt} ${cnt === 1 ? 'ticket' : 'tickets'}`})"
 										></div>
 										<span class="text-[10px] text-muted-foreground">{label}</span>
 									</div>
@@ -436,10 +495,7 @@
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between">
 				<div>
-					<Card.Title class="text-base">Rincian Tiket Selesai</Card.Title>
-					<Card.Description>
-						{ticketsRes ? `${ticketsRes.total_count} tiket ditemukan` : 'Memuat data...'}
-					</Card.Description>
+					<Card.Title class="text-base">{i18n.locale === 'id' ? 'Rincian Tiket Selesai' : 'Closed Tickets Breakdown'}</Card.Title>
 				</div>
 			</Card.Header>
 			<Card.Content>
@@ -447,14 +503,14 @@
 					<table class="w-full min-w-[680px] text-left text-sm">
 						<thead class="border-b text-xs whitespace-nowrap text-muted-foreground uppercase">
 							<tr>
-								<th class="w-12 py-2 pr-3">No.</th>
-								<th class="py-2 pr-4">Tiket</th>
+								<th class="w-12 py-2 pr-3">{i18n.locale === 'id' ? 'No.' : '#'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Tiket' : 'Ticket'}</th>
 								<th class="py-2 pr-4">Customer</th>
 								<th class="py-2 pr-4">Agent</th>
 								<th class="py-2 pr-4">Group</th>
-								<th class="py-2 pr-4">Prioritas</th>
-								<th class="py-2 pr-4">Selesai</th>
-								<th class="py-2 text-right">Durasi</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Prioritas' : 'Priority'}</th>
+								<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Selesai' : 'Closed'}</th>
+								<th class="py-2 text-right">{i18n.locale === 'id' ? 'Durasi' : 'Duration'}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y">
@@ -467,9 +523,16 @@
 									</tr>
 								{/each}
 							{:else if !ticketsRes || ticketsRes.tickets.length === 0}
+								{@const hasActiveFilters = Boolean(fromDate || toDate || groupId || priorityId || query.trim())}
 								<tr>
-									<td colspan="8" class="py-8 text-center text-muted-foreground">
-										Tidak ada tiket yang sesuai filter.
+									<td colspan="8" class="py-10 text-center text-muted-foreground">
+										{hasActiveFilters
+											? i18n.locale === 'id'
+												? 'Tidak ada tiket yang sesuai filter.'
+												: 'No tickets match the selected filters.'
+											: i18n.locale === 'id'
+												? 'Tidak ada tiket'
+												: 'No tickets'}
 									</td>
 								</tr>
 							{:else}
@@ -477,17 +540,22 @@
 									<tr class="animate-brisk-fade-up hover:bg-muted/40">
 										<td class="py-2.5 pr-3 font-mono text-xs text-muted-foreground">{idx + 1}</td>
 										<td class="py-2.5 pr-4">
-											<div class="font-medium">#{row.number}</div>
-											<div class="max-w-xs truncate text-xs text-muted-foreground">{row.title}</div>
+											<a
+												href="/tickets/{row.id}"
+												class="block no-underline transition-colors hover:text-primary"
+											>
+												<div class="font-medium text-primary">#{row.number}</div>
+												<div class="max-w-xs truncate text-xs text-muted-foreground">{row.title}</div>
+											</a>
 										</td>
 										<td class="py-2.5 pr-4 whitespace-nowrap">{row.customer_name}</td>
 										<td class="py-2.5 pr-4 whitespace-nowrap">{row.owner_name}</td>
 										<td class="py-2.5 pr-4 whitespace-nowrap">{row.group_name}</td>
 										<td class="py-2.5 pr-4 whitespace-nowrap">
-											<Badge variant="secondary">{row.priority_name}</Badge>
+											<Badge variant="secondary">{formatPriorityLabel(row.priority_name)}</Badge>
 										</td>
 										<td class="py-2.5 pr-4 text-xs whitespace-nowrap text-muted-foreground">{row.close_at}</td>
-										<td class="py-2.5 text-right font-medium whitespace-nowrap">{row.duration_human}</td>
+										<td class="py-2.5 text-right font-medium whitespace-nowrap">{localizeDurationHuman(row.duration_human)}</td>
 									</tr>
 								{/each}
 							{/if}
@@ -498,7 +566,9 @@
 				{#if ticketsRes && ticketsRes.total_pages > 1}
 					<div class="mt-4 flex items-center justify-between border-t pt-4 text-sm">
 						<span class="text-muted-foreground">
-							Halaman {ticketsRes.page} dari {ticketsRes.total_pages}
+							{i18n.locale === 'id'
+								? `Halaman ${ticketsRes.page} dari ${ticketsRes.total_pages}`
+								: `Page ${ticketsRes.page} of ${ticketsRes.total_pages}`}
 						</span>
 						<div class="flex gap-2">
 							<Button
@@ -507,7 +577,7 @@
 								disabled={ticketsRes.page <= 1 || loading}
 								onclick={() => loadTicketsPage((ticketsRes?.page ?? 1) - 1)}
 							>
-								Sebelumnya
+								{i18n.locale === 'id' ? 'Sebelumnya' : 'Previous'}
 							</Button>
 							<Button
 								variant="outline"
@@ -515,7 +585,7 @@
 								disabled={ticketsRes.page >= ticketsRes.total_pages || loading}
 								onclick={() => loadTicketsPage((ticketsRes?.page ?? 1) + 1)}
 							>
-								Berikutnya
+								{i18n.locale === 'id' ? 'Berikutnya' : 'Next'}
 							</Button>
 						</div>
 					</div>

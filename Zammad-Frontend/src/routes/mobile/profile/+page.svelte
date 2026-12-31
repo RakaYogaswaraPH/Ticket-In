@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { onMount } from 'svelte';
-	import { fly, slide } from 'svelte/transition';
+	import { fly, slide, fade } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { profileUpdateSchema } from '#lib/schemas/security.js';
 	import type { ZammadUser } from '#lib/types/zammad.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
 	import {
 		Camera,
@@ -21,6 +19,7 @@
 		KeyRound,
 		Star,
 		Trash2,
+		ShieldCheck,
 		X
 	} from '@lucide/svelte';
 
@@ -262,33 +261,33 @@
 	<title>Profil — {branding.config.app_name}</title>
 </svelte:head>
 
-<!-- Floating Toast (tidak menggeser layout) -->
 {#if successMessage}
 	<div
-		transition:fly={{ y: 10, duration: 220, easing: cubicOut }}
+		transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 		role="status"
-		class="fixed inset-x-4 bottom-18 z-40 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-50/95 px-3.5 py-2.5 text-xs font-medium text-emerald-800 shadow-md shadow-emerald-950/5 backdrop-blur-md dark:bg-emerald-950/90 dark:text-emerald-200"
+		class="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-sm items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-50/95 px-4 py-3 text-xs font-semibold text-emerald-800 shadow-lg shadow-emerald-950/10 backdrop-blur-xl dark:bg-emerald-950/90 dark:text-emerald-200"
 	>
 		<div class="flex items-center gap-2">
-			<CheckCircle2 class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+			<CheckCircle2 class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
 			<span>{successMessage}</span>
 		</div>
 		<button
 			type="button"
 			onclick={() => (successMessage = null)}
 			aria-label="Tutup"
-			class="rounded p-0.5 text-emerald-700/70 hover:text-emerald-900 dark:text-emerald-300/70"
+			class="rounded-full p-1 text-emerald-700/70 hover:text-emerald-900 dark:text-emerald-300/70"
 		>
 			<X class="size-3.5" />
 		</button>
 	</div>
 {/if}
 
-<div class="mx-auto max-w-md space-y-3.5 pb-4">
+<div class="mx-auto max-w-md space-y-4 pb-2">
 	{#if errorMessage}
 		<div
+			transition:fade={{ duration: 150 }}
 			role="alert"
-			class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+			class="flex items-center gap-2 rounded-2xl border border-destructive/25 bg-destructive/10 px-3.5 py-3 text-xs font-medium text-destructive"
 		>
 			<AlertCircle class="size-4 shrink-0" />
 			<span>{errorMessage}</span>
@@ -296,79 +295,82 @@
 	{/if}
 
 	{#if loading}
-		<div class="rounded-2xl border bg-card p-4">
-			<div class="flex items-center gap-3.5">
-				<Skeleton class="size-16 shrink-0 rounded-full" />
-				<div class="flex-1 space-y-2">
-					<Skeleton class="h-4 w-36" />
-					<Skeleton class="h-3 w-48" />
-					<Skeleton class="h-4 w-20 rounded-full" />
-				</div>
+		<div class="rounded-3xl border border-border/70 bg-card p-5">
+			<div class="flex flex-col items-center gap-3">
+				<Skeleton class="size-20 rounded-full" />
+				<Skeleton class="h-5 w-40" />
+				<Skeleton class="h-3.5 w-48" />
 			</div>
 		</div>
-		<div class="space-y-3 rounded-2xl border bg-card p-4">
-			<Skeleton class="h-3 w-28" />
-			<div class="grid grid-cols-2 gap-2.5">
-				<Skeleton class="h-9 w-full" />
-				<Skeleton class="h-9 w-full" />
-			</div>
-			<Skeleton class="h-9 w-full" />
-			<Skeleton class="h-9 w-full" />
+		<div class="space-y-3 rounded-2xl border border-border/70 bg-card p-4">
+			<Skeleton class="h-10 w-full" />
+			<Skeleton class="h-10 w-full" />
+			<Skeleton class="h-10 w-full" />
 		</div>
 	{:else}
-		<!-- Kartu Identitas -->
-		<section class="rounded-2xl border bg-card p-4">
-			<div class="flex items-center gap-3.5">
-				<div class="relative shrink-0">
-					<button
-						type="button"
-						disabled={uploading}
-						onclick={() => fileInput?.click()}
-						aria-label="Ubah foto profil"
-						class="group relative flex size-16 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-base font-bold text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-					>
-						{#if profile?.image}
-							<img
-								src="/api/v1/users/image/{profile.image}"
-								alt={displayFullname}
-								class="size-full object-cover transition-opacity group-active:opacity-80"
-							/>
-						{:else}
-							<span>{initials}</span>
-						{/if}
-					</button>
-					<button
-						type="button"
-						disabled={uploading}
-						onclick={() => fileInput?.click()}
-						aria-label="Pilih foto"
-						class="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:bg-muted"
-					>
-						<Camera class="size-3" />
-					</button>
-				</div>
+		<!-- Brand-Tinted Profile Hero -->
+		<section
+			class="relative overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_2px_10px_-4px_rgba(0,0,0,0.06)]"
+		>
+			<div
+				class="h-16 w-full"
+				style="background: linear-gradient(135deg, color-mix(in oklch, var(--primary) 24%, var(--card)) 0%, color-mix(in oklch, var(--primary) 7%, var(--card)) 60%, var(--card) 100%);"
+				aria-hidden="true"
+			></div>
 
-				<div class="min-w-0 flex-1">
-					<h1 class="truncate text-base font-semibold tracking-tight text-foreground">
+			<div class="-mt-10 px-5 pb-5">
+				<div class="flex flex-col items-center text-center">
+					<div class="relative">
+						<button
+							type="button"
+							disabled={uploading}
+							onclick={() => fileInput?.click()}
+							aria-label="Ubah foto profil"
+							class="group relative flex size-20 items-center justify-center overflow-hidden rounded-full border-4 border-card bg-muted text-xl font-bold text-primary shadow-md focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none active:scale-95"
+						>
+							{#if profile?.image}
+								<img
+									src="/api/v1/users/image/{profile.image}"
+									alt={displayFullname}
+									class="size-full object-cover transition-opacity group-active:opacity-80"
+								/>
+							{:else}
+								<span>{initials}</span>
+							{/if}
+						</button>
+						<button
+							type="button"
+							disabled={uploading}
+							onclick={() => fileInput?.click()}
+							aria-label="Pilih foto"
+							class="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105 active:scale-95"
+						>
+							<Camera class="size-3.5" />
+						</button>
+					</div>
+
+					<h1 class="mt-3 text-lg font-bold tracking-tight text-foreground">
 						{displayFullname}
 					</h1>
-					<p class="truncate text-xs text-muted-foreground">
+					<p class="mt-0.5 text-xs text-muted-foreground">
 						{email || profile?.login || '-'}
 					</p>
-					<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+
+					<div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">
 						<span
-							class="inline-flex items-center rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground/80"
+							class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
 						>
+							<ShieldCheck class="size-3" />
 							{roleText}
 						</span>
 						{#if department.trim()}
-							<span class="truncate text-[11px] text-muted-foreground">
-								• {department.trim()}
+							<span class="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+								{department.trim()}
 							</span>
 						{/if}
 						{#if auth.isAgent && (profile?.total_ratings ?? 0) > 0}
 							<span
-								class="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+								class="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
 							>
 								<Star class="size-3 fill-amber-400 text-amber-500" />
 								{Number(profile?.average_rating ?? 0).toFixed(1)}
@@ -384,188 +386,212 @@
 					onchange={handlePhoto}
 					class="hidden"
 				/>
-			</div>
 
-			<div class="mt-3.5 flex items-center justify-between border-t pt-3">
-				<span class="text-[11px] text-muted-foreground">
-					{uploading ? 'Mengunggah foto...' : 'Ketuk foto untuk mengganti avatar'}
-				</span>
-				<button
-					type="button"
-					disabled={uploading}
-					onclick={() => fileInput?.click()}
-					class="text-xs font-medium text-primary hover:underline disabled:opacity-50"
-				>
-					{uploading ? 'Memproses...' : 'Pilih Foto'}
-				</button>
-			</div>
-
-			{#if avatars.length > 1}
-				<div class="mt-2.5 flex items-center gap-2 overflow-x-auto pt-1 pb-0.5">
-					{#each avatars as av (av.id)}
-						<div class="relative shrink-0">
-							<button
-								type="button"
-								onclick={() => selectAvatar(av.id)}
-								aria-label="Gunakan foto ini"
-								class="size-9 overflow-hidden rounded-full border-2 transition-all {av.default
-									? 'border-primary'
-									: 'border-transparent opacity-70 hover:opacity-100'}"
-							>
-								<img
-									src="/api/v1/users/image/{av.store_hash}"
-									alt="Riwayat avatar"
-									class="size-full object-cover"
-								/>
-							</button>
-							{#if av.deletable && !av.default}
+				{#if avatars.length > 1}
+					<div class="mt-4 flex items-center justify-center gap-2.5 overflow-x-auto border-t border-border/60 pt-3.5">
+						{#each avatars as av (av.id)}
+							<div class="relative shrink-0">
 								<button
 									type="button"
-									onclick={() => removeAvatar(av.id)}
-									aria-label="Hapus foto lama"
-									class="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-2xs hover:text-destructive"
+									onclick={() => selectAvatar(av.id)}
+									aria-label="Gunakan foto ini"
+									class="size-10 overflow-hidden rounded-full border-2 transition-all active:scale-95 {av.default
+										? 'border-primary ring-2 ring-primary/20'
+										: 'border-transparent opacity-65 hover:opacity-100'}"
 								>
-									<Trash2 class="size-2.5" />
+									<img
+										src="/api/v1/users/image/{av.store_hash}"
+										alt="Riwayat avatar"
+										class="size-full object-cover"
+									/>
 								</button>
-							{/if}
-						</div>
-					{/each}
-				</div>
-			{/if}
-		</section>
-
-		<!-- Form Data Diri & Keamanan -->
-		<form onsubmit={handleSave} class="space-y-3.5">
-			<section class="space-y-3 rounded-2xl border bg-card p-4">
-				<h2 class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-					Data Diri
-				</h2>
-
-				<div class="grid grid-cols-2 gap-2.5">
-					<div class="space-y-1">
-						<Label for="mp-fn" class="text-xs">Nama Depan</Label>
-						<Input id="mp-fn" bind:value={firstname} required disabled={saving} class="h-9 text-sm" />
-					</div>
-					<div class="space-y-1">
-						<Label for="mp-ln" class="text-xs">Nama Belakang</Label>
-						<Input id="mp-ln" bind:value={lastname} disabled={saving} class="h-9 text-sm" />
-					</div>
-				</div>
-
-				<div class="space-y-1">
-					<Label for="mp-em" class="text-xs">Alamat Email</Label>
-					<Input
-						id="mp-em"
-						type="email"
-						bind:value={email}
-						required
-						disabled={saving}
-						class="h-9 text-sm"
-					/>
-				</div>
-
-				<div class="grid grid-cols-2 gap-2.5">
-					<div class="space-y-1">
-						<Label for="mp-dept" class="text-xs">Unit / Departemen</Label>
-						<Input
-							id="mp-dept"
-							bind:value={department}
-							placeholder="Opsional"
-							disabled={saving}
-							class="h-9 text-sm"
-						/>
-					</div>
-					<div class="space-y-1">
-						<Label for="mp-ph" class="text-xs">No. Telepon</Label>
-						<Input
-							id="mp-ph"
-							type="tel"
-							bind:value={phone}
-							placeholder="Opsional"
-							disabled={saving}
-							class="h-9 text-sm"
-						/>
-					</div>
-				</div>
-			</section>
-
-			<!-- Bagian Kata Sandi (hanya dibuka saat dibutuhkan) -->
-			<section class="overflow-hidden rounded-2xl border bg-card">
-				<button
-					type="button"
-					onclick={() => (passwordOpen = !passwordOpen)}
-					class="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/30"
-				>
-					<div class="flex items-center gap-2.5">
-						<KeyRound class="size-4 text-muted-foreground" />
-						<div>
-							<div class="text-xs font-semibold text-foreground">Ubah Kata Sandi</div>
-							<div class="text-[11px] text-muted-foreground">
-								{newPassword ? 'Kata sandi baru siap disimpan' : 'Ketuk jika ingin mengganti kata sandi'}
-							</div>
-						</div>
-					</div>
-					<ChevronDown
-						class="size-4 text-muted-foreground transition-transform duration-200 {passwordOpen
-							? 'rotate-180'
-							: ''}"
-					/>
-				</button>
-
-				{#if passwordOpen}
-					<div
-						transition:slide={{ duration: 200, easing: cubicOut }}
-						class="border-t px-4 pt-3 pb-4"
-					>
-						<Label for="mp-pw" class="text-xs">Kata Sandi Baru</Label>
-						<div class="relative mt-1">
-							<Input
-								id="mp-pw"
-								type={showPassword ? 'text' : 'password'}
-								autocomplete="new-password"
-								bind:value={newPassword}
-								placeholder="Masukkan kata sandi baru"
-								disabled={saving}
-								class="h-9 pr-9 text-sm"
-							/>
-							<button
-								type="button"
-								onclick={() => (showPassword = !showPassword)}
-								aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
-								class="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-							>
-								{#if showPassword}
-									<EyeOff class="size-4" />
-								{:else}
-									<Eye class="size-4" />
+								{#if av.deletable && !av.default}
+									<button
+										type="button"
+										onclick={() => removeAvatar(av.id)}
+										aria-label="Hapus foto lama"
+										class="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-2xs hover:text-destructive"
+									>
+										<Trash2 class="size-2.5" />
+									</button>
 								{/if}
-							</button>
-						</div>
+							</div>
+						{/each}
 					</div>
 				{/if}
-			</section>
+			</div>
+		</section>
 
-			<!-- Tombol Aksi -->
-			<div class="flex items-center gap-2 pt-0.5">
-				{#if isDirty}
+		<!-- Grouped Inset Form (Clean Native Feel) -->
+		<form onsubmit={handleSave} class="space-y-4">
+			<div>
+				<p class="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+					Data Diri
+				</p>
+				<section class="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+					<div class="grid grid-cols-1 divide-y divide-border/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+						<label class="block px-4 py-2.5 transition-colors focus-within:bg-muted/35">
+							<span class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+								Nama Depan
+							</span>
+							<input
+								id="mp-fn"
+								type="text"
+								bind:value={firstname}
+								required
+								disabled={saving}
+								class="mt-0.5 h-8 w-full bg-transparent text-[14px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50"
+							/>
+						</label>
+						<label class="block px-4 py-2.5 transition-colors focus-within:bg-muted/35">
+							<span class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+								Nama Belakang
+							</span>
+							<input
+								id="mp-ln"
+								type="text"
+								bind:value={lastname}
+								placeholder="Opsional"
+								disabled={saving}
+								class="mt-0.5 h-8 w-full bg-transparent text-[14px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50"
+							/>
+						</label>
+					</div>
+
+					<label class="block px-4 py-2.5 transition-colors focus-within:bg-muted/35">
+						<span class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+							Alamat Email
+						</span>
+						<input
+							id="mp-em"
+							type="email"
+							bind:value={email}
+							required
+							disabled={saving}
+							class="mt-0.5 h-8 w-full bg-transparent text-[14px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50"
+						/>
+					</label>
+
+					<div class="grid grid-cols-1 divide-y divide-border/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+						<label class="block px-4 py-2.5 transition-colors focus-within:bg-muted/35">
+							<span class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+								Unit / Departemen
+							</span>
+							<input
+								id="mp-dept"
+								type="text"
+								bind:value={department}
+								placeholder="Opsional"
+								disabled={saving}
+								class="mt-0.5 h-8 w-full bg-transparent text-[14px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50"
+							/>
+						</label>
+						<label class="block px-4 py-2.5 transition-colors focus-within:bg-muted/35">
+							<span class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+								No. Telepon
+							</span>
+							<input
+								id="mp-ph"
+								type="tel"
+								bind:value={phone}
+								placeholder="Opsional"
+								disabled={saving}
+								class="mt-0.5 h-8 w-full bg-transparent text-[14px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:opacity-50"
+							/>
+						</label>
+					</div>
+				</section>
+			</div>
+
+			<!-- Security Section -->
+			<div>
+				<p class="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+					Keamanan
+				</p>
+				<section class="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+					<button
+						type="button"
+						onclick={() => (passwordOpen = !passwordOpen)}
+						class="flex min-h-13 w-full items-center justify-between px-4 py-3 text-left transition-colors active:bg-muted/40"
+					>
+						<div class="flex items-center gap-3">
+							<span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+								<KeyRound class="size-4" />
+							</span>
+							<div>
+								<div class="text-[13px] font-semibold text-foreground">Ubah Kata Sandi</div>
+								<div class="text-[11px] text-muted-foreground">
+									{newPassword ? 'Kata sandi baru siap disimpan' : 'Perbarui kredensial masuk akun'}
+								</div>
+							</div>
+						</div>
+						<ChevronDown
+							class="size-4 text-muted-foreground transition-transform duration-200 {passwordOpen
+								? 'rotate-180'
+								: ''}"
+						/>
+					</button>
+
+					{#if passwordOpen}
+						<div
+							transition:slide={{ duration: 200, easing: cubicOut }}
+							class="border-t border-border/60 px-4 pt-3 pb-4"
+						>
+							<label class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase" for="mp-pw">
+								Kata Sandi Baru
+							</label>
+							<div class="relative mt-1">
+								<input
+									id="mp-pw"
+									type={showPassword ? 'text' : 'password'}
+									autocomplete="new-password"
+									bind:value={newPassword}
+									placeholder="Minimal 8 karakter, huruf besar, angka & simbol"
+									disabled={saving}
+									class="h-11 w-full rounded-xl border border-border bg-muted/40 pr-11 pl-3 text-sm focus:border-primary/40 focus:bg-card focus:outline-none"
+								/>
+								<button
+									type="button"
+									onclick={() => (showPassword = !showPassword)}
+									aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+									class="absolute inset-y-0 right-0 flex min-w-11 items-center justify-center text-muted-foreground hover:text-foreground"
+								>
+									{#if showPassword}
+										<EyeOff class="size-4" />
+									{:else}
+										<Eye class="size-4" />
+									{/if}
+								</button>
+							</div>
+						</div>
+					{/if}
+				</section>
+			</div>
+
+			<!-- Action Bar -->
+			{#if isDirty}
+				<div
+					transition:fly={{ y: 8, duration: 200, easing: cubicOut }}
+					class="flex items-center gap-2 pt-1"
+				>
 					<Button
 						type="button"
 						variant="outline"
 						onclick={resetForm}
 						disabled={saving}
-						class="h-10 bg-card px-4 text-xs"
+						class="h-11 rounded-2xl bg-card px-4 text-xs font-semibold"
 					>
 						Batal
 					</Button>
-				{/if}
-				<Button
-					type="submit"
-					disabled={saving || !isDirty}
-					class="h-10 flex-1 text-xs font-semibold"
-				>
-					{saving ? 'Menyimpan...' : isDirty ? 'Simpan Perubahan' : 'Tidak Ada Perubahan'}
-				</Button>
-			</div>
+					<Button
+						type="submit"
+						disabled={saving}
+						class="h-11 flex-1 rounded-2xl text-xs font-semibold shadow-sm"
+					>
+						{saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+					</Button>
+				</div>
+			{/if}
 		</form>
 	{/if}
 </div>

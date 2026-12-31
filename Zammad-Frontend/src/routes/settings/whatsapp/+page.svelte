@@ -2,6 +2,7 @@
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { onMount } from 'svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { api, ApiError } from '#lib/api/client.js';
 	import type { ZammadLookupItem } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -282,7 +283,9 @@
 		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">WhatsApp Accounts</h2>
 			<p class="text-sm text-muted-foreground">
-				Hubungkan akun WhatsApp Business (Meta Cloud API) untuk menerima dan membalas pesan tiket.
+				{i18n.locale === 'id'
+					? 'Hubungkan akun WhatsApp Business (Meta Cloud API) untuk menerima dan membalas pesan tiket.'
+					: 'Connect WhatsApp Business (Meta Cloud API) accounts to receive and reply to tickets.'}
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -315,10 +318,11 @@
 			{:else if channels.length === 0}
 				<div class="animate-brisk-fade-up flex flex-col items-center gap-2 py-12 text-center">
 					<MessageCircle class="size-9 text-muted-foreground" />
-					<p class="text-sm font-medium">Belum ada akun WhatsApp Business yang terhubung</p>
+					<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada akun WhatsApp Business yang terhubung' : 'No WhatsApp Business accounts connected yet'}</p>
 					<p class="max-w-md text-xs text-muted-foreground">
-						Klik tombol <strong>Add Account</strong> untuk menghubungkan WhatsApp Business Cloud API
-						menggunakan Business ID, Access Token, dan App Secret dari Meta for Developers.
+						{i18n.locale === 'id'
+							? 'Klik tombol Add Account untuk menghubungkan WhatsApp Business Cloud API menggunakan Business ID, Access Token, dan App Secret dari Meta for Developers.'
+							: 'Click Add Account to connect WhatsApp Business Cloud API using your Business ID, Access Token, and App Secret from Meta for Developers.'}
 					</p>
 				</div>
 			{:else}
@@ -339,7 +343,7 @@
 											</span>
 										{/if}
 										<Badge variant={ch.active ? 'default' : 'outline'}>
-											{ch.active ? 'Aktif' : 'Nonaktif'}
+											{ch.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 										</Badge>
 									</div>
 									<p class="text-xs break-all text-muted-foreground">
@@ -354,13 +358,13 @@
 										Edit
 									</Button>
 									<Button variant="outline" size="sm" onclick={() => toggleChannel(ch)}>
-										{ch.active ? 'Nonaktifkan' : 'Aktifkan'}
+										{ch.active ? (i18n.locale === 'id' ? 'Nonaktifkan' : 'Deactivate') : (i18n.locale === 'id' ? 'Aktifkan' : 'Activate')}
 									</Button>
 									<Button
 										variant="destructive"
 										size="icon"
 										onclick={() => deleteChannel(ch)}
-										aria-label="Hapus akun WhatsApp"
+										aria-label={i18n.locale === 'id' ? 'Hapus akun WhatsApp' : 'Delete WhatsApp account'}
 									>
 										<Trash2 class="size-4" />
 									</Button>

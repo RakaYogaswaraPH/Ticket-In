@@ -16,8 +16,8 @@
 	aria-label={theme.isDark ? 'Ubah ke Light Theme' : 'Ubah ke Dark Theme'}
 	aria-pressed={theme.isDark}
 	class="group relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none {compact
-		? 'size-7.5'
-		: 'size-8'}"
+		? 'min-h-11 min-w-11 lg:size-7.5 lg:min-h-7.5 lg:min-w-7.5'
+		: 'min-h-11 min-w-11 lg:size-8 lg:min-h-8 lg:min-w-8'}"
 >
 	<!-- Sun Icon (Active in Light Mode) -->
 	<span

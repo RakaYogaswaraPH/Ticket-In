@@ -43,6 +43,7 @@ class TelegramRatingHandler
       agent_id = parts[2].to_i
       ticket = Ticket.lookup(id: ticket_id)
       return if ticket.blank?
+      return unless valid_ticket_chat?(ticket, chat_id)
 
       # Clear waiting comment state
       Rails.cache.delete("tg_rating_waiting:#{chat_id}")
@@ -79,15 +80,33 @@ class TelegramRatingHandler
     agent_id = parts[2].to_i
     rating_val = parts[3].to_i
 
+    return unless rating_val.between?(1, 5)
+
     ticket = Ticket.lookup(id: ticket_id)
     agent = User.lookup(id: agent_id)
 
     return if ticket.blank? || agent.blank? || !ticket_closed?(ticket)
+    return unless valid_ticket_chat?(ticket, chat_id)
+    return unless TicketRating.participating_agents(ticket).any? { |a| a.id == agent.id }
 
-    # Simpan atau update nilai rating bintang
-    rating_record = TicketRating.find_or_initialize_by(ticket_id: ticket.id, agent_id: agent.id)
-    rating_record.customer_id = ticket.customer_id
-    rating_record.rating = rating_val
+    # Cegah penimpaan rating yang sudah tersimpan
+    if TicketRating.exists?(ticket_id: ticket.id, agent_id: agent.id)
+      Telegram::Bot::Client.run(token) do |bot|
+        bot.api.answerCallbackQuery(
+          callback_query_id: cq_id,
+          text: 'Penilaian untuk petugas ini sudah tercatat.'
+        )
+      end
+      return
+    end
+
+    # Simpan nilai rating bintang
+    rating_record = TicketRating.new(
+      ticket_id:   ticket.id,
+      agent_id:    agent.id,
+      customer_id: ticket.customer_id,
+      rating:      rating_val
+    )
     rating_record.save!
 
     # Simpan state menunggu komentar dari user ini di Telegram
@@ -220,6 +239,15 @@ class TelegramRatingHandler
         reply_markup: keyboard
       )
     end
+  end
+
+  def self.valid_ticket_chat?(ticket, chat_id)
+    return false if ticket.blank? || chat_id.blank?
+
+    expected_chat_id = ticket.preferences&.dig(:telegram, :chat_id) || ticket.preferences&.dig('telegram', 'chat_id')
+    return false if expected_chat_id.blank?
+
+    expected_chat_id.to_s == chat_id.to_s
   end
 
   def self.ticket_closed?(ticket)

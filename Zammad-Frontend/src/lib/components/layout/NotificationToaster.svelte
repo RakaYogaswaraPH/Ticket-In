@@ -14,7 +14,7 @@
 {#if notifications.toasts.length > 0}
 	<div
 		aria-live="polite"
-		class="fixed bottom-4 left-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+		class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
 	>
 		{#each notifications.toasts as toast (toast.id)}
 			<div

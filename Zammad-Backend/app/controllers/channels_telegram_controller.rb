@@ -66,7 +66,12 @@ class ChannelsTelegramController < ApplicationController
     channel = TelegramHelper.bot_by_bot_id(params["bid"])
     raise Exceptions::UnprocessableContent, "bot not found" if !channel
 
-    if channel.options[:callback_token] != params["callback_token"]
+    expected_token = channel.options[:callback_token].to_s
+    provided_token = params["callback_token"].to_s
+    if expected_token.blank? ||
+       provided_token.blank? ||
+       expected_token.bytesize != provided_token.bytesize ||
+       !ActiveSupport::SecurityUtils.secure_compare(expected_token, provided_token)
       raise Exceptions::UnprocessableContent, "invalid callback token"
     end
 

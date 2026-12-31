@@ -2,6 +2,7 @@
 
 class ActivityStreamController < ApplicationController
   prepend_before_action :authentication_check
+  before_action :authorize_admin!, only: %i[clear]
 
   # GET /api/v1/activity_stream
   def show
@@ -33,6 +34,14 @@ class ActivityStreamController < ApplicationController
 
   # POST /api/v1/activity_stream/clear or DELETE /api/v1/activity_stream
   def clear
+    unless current_user&.permissions?('admin') || current_user&.roles&.exists?(name: 'Admin')
+      return render json: {
+        result:  'error',
+        success: false,
+        error:   'Akses ditolak. Hanya Administrator yang dapat menghapus log aktivitas.'
+      }, status: :forbidden
+    end
+
     count = ActivityStream.count
     ActivityStream.delete_all
 
@@ -43,7 +52,19 @@ class ActivityStreamController < ApplicationController
       message:       "Berhasil menghapus #{count} log aktivitas."
     }, status: :ok
   rescue => e
-    logger.error "Clear ActivityStream error: #{e.message}"
-    render json: { result: 'error', success: false, error: e.message }, status: :internal_server_error
+    logger.error "Clear ActivityStream error: #{e.class}: #{e.message}"
+    render json: { result: 'error', success: false, error: 'Gagal menghapus log aktivitas.' }, status: :internal_server_error
+  end
+
+  private
+
+  def authorize_admin!
+    return if current_user&.permissions?('admin') || current_user&.roles&.exists?(name: 'Admin')
+
+    render json: {
+      result:  'error',
+      success: false,
+      error:   'Akses ditolak. Hanya Administrator yang dapat menghapus log aktivitas.'
+    }, status: :forbidden
   end
 end

@@ -1,10 +1,31 @@
 const DESKTOP_MODE_KEY = 'brisk_force_desktop';
 
+export function isMobileViewport(): boolean {
+	if (typeof window === 'undefined') return false;
+	return window.matchMedia('(max-width: 767px)').matches || window.innerWidth < 768;
+}
+
 export function isMobileDevice(): boolean {
 	if (typeof window === 'undefined') return false;
 	const ua = navigator.userAgent || '';
-	const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
-	return mobileUa || window.innerWidth < 768;
+	// Do not force iPad/large tablets into minimalist phone UI
+	const isIpad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	if (isIpad) return window.innerWidth < 768;
+	const phoneUa = /Android.*Mobile|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+	return phoneUa || isMobileViewport();
+}
+
+export function subscribeMobileChange(callback: (isMobile: boolean) => void): () => void {
+	if (typeof window === 'undefined') return () => {};
+	const mql = window.matchMedia('(max-width: 767px)');
+	const notify = () => callback(isMobileDevice());
+	notify();
+	mql.addEventListener('change', notify);
+	window.addEventListener('resize', notify);
+	return () => {
+		mql.removeEventListener('change', notify);
+		window.removeEventListener('resize', notify);
+	};
 }
 
 export function isDesktopModeForced(): boolean {

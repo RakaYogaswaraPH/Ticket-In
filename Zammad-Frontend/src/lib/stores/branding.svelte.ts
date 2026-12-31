@@ -1,5 +1,6 @@
 import { api } from '#lib/api/client.js';
 import { theme, type ColorMode } from '#lib/stores/theme.svelte.js';
+import { i18n } from '#lib/stores/i18n.svelte.js';
 
 export type LogoMode = 'icon' | 'image';
 export type LogoIconKey =
@@ -567,6 +568,9 @@ class BrandingState {
 	hydrateFromFrontendConfig(frontendConfig?: Record<string, unknown> | null): void {
 		if (!frontendConfig || typeof frontendConfig !== 'object') return;
 		const raw = frontendConfig.brisk_branding;
+		if (typeof frontendConfig.locale_default === 'string') {
+			i18n.syncFromLocaleCode(frontendConfig.locale_default);
+		}
 		if (!raw || typeof raw !== 'object') return;
 
 		const orgFallback =
@@ -596,6 +600,9 @@ class BrandingState {
 			});
 			this.saved = { ...next };
 			this.loaded = true;
+			if (res.system?.locale_default) {
+				i18n.syncFromLocaleCode(res.system.locale_default);
+			}
 			if (!this.previewing) {
 				this.config = { ...next };
 				this.persistCache(next);
@@ -630,6 +637,9 @@ class BrandingState {
 		this.saved = { ...next };
 		this.config = { ...next };
 		this.loaded = true;
+		if (savedPayload.system?.locale_default) {
+			i18n.syncFromLocaleCode(savedPayload.system.locale_default);
+		}
 		this.persistCache(next);
 		applyThemeToDocument(next);
 		return next;

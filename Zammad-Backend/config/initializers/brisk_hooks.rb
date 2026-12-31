@@ -147,7 +147,7 @@ Rails.application.config.to_prepare do
         callback_token = if Rails.env.test?
                            'callback_token'
                          else
-                           SecureRandom.urlsafe_base64(10)
+                           SecureRandom.urlsafe_base64(32)
                          end
 
         callback_url = "#{Setting.get('http_type')}://#{Setting.get('fqdn')}/api/v1/channels_telegram_webhook/#{callback_token}?bid=#{bot.id}"
@@ -300,18 +300,58 @@ Rails.application.config.to_prepare do
 
   TelegramLocalPolling.start_poller_if_scheduler!
 
-  # Ensure custom role permission for Pengguna Aktif overview page exists
+  # Allow admins to delete unused groups even if agents still have groups_users access to them
+  if defined?(GroupsController)
+    unless defined?(BriskGroupDestroyFix)
+      module BriskGroupDestroyFix
+        def destroy
+          group = Group.find_by(id: params[:id])
+          if group && current_user&.permissions?('admin.group')
+            ticket_count = Ticket.where(group_id: group.id).count
+            if ticket_count > 0
+              render json: { error: "Cannot delete group '#{group.name}' because #{ticket_count} ticket(s) still belong to it. Move or delete those tickets first." },
+                     status: :unprocessable_entity
+              return
+            end
+
+            # Release safe permission/hierarchy references before delegating to Zammad's destroy
+            if ActiveRecord::Base.connection.table_exists?('groups_users')
+              ActiveRecord::Base.connection.execute(
+                ActiveRecord::Base.sanitize_sql_array(['DELETE FROM groups_users WHERE group_id = ?', group.id])
+              )
+            end
+            if ActiveRecord::Base.connection.table_exists?('roles_groups')
+              ActiveRecord::Base.connection.execute(
+                ActiveRecord::Base.sanitize_sql_array(['DELETE FROM roles_groups WHERE group_id = ?', group.id])
+              )
+            end
+            Group.where(parent_id: group.id).update_all(parent_id: nil)
+          end
+
+          super
+        end
+      end
+    end
+
+    GroupsController.prepend(BriskGroupDestroyFix) unless GroupsController.ancestors.include?(BriskGroupDestroyFix)
+  end
+
+  # Ensure custom role permissions exist (Zammad 7.2 uses `label` & `description`, not `note`)
   begin
     if defined?(Permission) && ActiveRecord::Base.connection.table_exists?('permissions')
-      Permission.create_if_not_exists(
-        name:        'users_overview',
-        note:        'Lihat halaman Pengguna aktif, status online/offline, dan tiket berjalan.',
-        preferences: {
-          title: 'Pengguna Aktif'
-        }
-      )
+      [
+        ['users_overview', 'Pengguna Aktif', 'Lihat halaman Pengguna aktif, status online/offline, dan tiket berjalan.'],
+        ['agent_reviews', 'Lihat Review Agen', 'Izinkan melihat rating dan ulasan agent pada profil dan hover card.']
+      ].each do |perm_name, perm_label, perm_desc|
+        perm = Permission.find_or_initialize_by(name: perm_name)
+        perm.label = perm_label if perm.label.blank?
+        perm.description = perm_desc if perm.description.blank?
+        perm.preferences = { title: perm_label } if perm.preferences.blank?
+        perm.active = true if perm.active.nil?
+        perm.save! if perm.new_record? || perm.changed?
+      end
     end
   rescue => e
-    Rails.logger.warn("[brisk_hooks] Failed to ensure users_overview permission: #{e.message}")
+    Rails.logger.warn("[brisk_hooks] Failed to ensure custom permissions: #{e.message}")
   end
 end

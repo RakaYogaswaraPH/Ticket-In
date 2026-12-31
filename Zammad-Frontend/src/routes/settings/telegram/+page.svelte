@@ -11,6 +11,7 @@
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
 	import { Plus, RefreshCw, AlertCircle, Trash2, Bot, X, Pencil } from '@lucide/svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 
 	interface TelegramChannel {
 		id: number;
@@ -178,7 +179,9 @@
 		<div class="min-w-0 flex-1">
 			<h2 class="text-xl font-bold tracking-tight">Telegram Bots</h2>
 			<p class="text-sm text-muted-foreground">
-				Hubungkan bot Telegram untuk menerima tiket masuk dan rating pelanggan.
+				{i18n.locale === 'id'
+					? 'Hubungkan bot Telegram untuk menerima tiket masuk dan rating pelanggan.'
+					: 'Connect Telegram bots to receive incoming tickets and customer ratings.'}
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -211,9 +214,9 @@
 			{:else if bots.length === 0}
 				<div class="animate-brisk-fade-up flex flex-col items-center gap-2 py-12 text-center">
 					<Bot class="size-9 text-muted-foreground" />
-					<p class="text-sm font-medium">Belum ada Bot Telegram yang dikonfigurasi</p>
+					<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada Bot Telegram yang dikonfigurasi' : 'No Telegram bots configured yet'}</p>
 					<p class="text-xs text-muted-foreground">
-						Klik tombol <strong>Add Bot</strong> untuk memasukkan API Token dari @BotFather.
+						{i18n.locale === 'id' ? 'Klik tombol ' : 'Click '}<strong>Add Bot</strong>{i18n.locale === 'id' ? ' untuk memasukkan API Token dari @BotFather.' : ' to enter an API Token from @BotFather.'}
 					</p>
 				</div>
 			{:else}
@@ -226,11 +229,11 @@
 										@{bot.options?.bot?.username ?? 'telegram_bot'}
 									</span>
 									<Badge variant={bot.active ? 'default' : 'outline'}>
-										{bot.active ? 'Aktif' : 'Nonaktif'}
+										{bot.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 									</Badge>
 									{#if bot.options?.mode === 'polling'}
 										<Badge variant="secondary" class="text-[11px]">
-											Polling (Lokal)
+											{i18n.locale === 'id' ? 'Polling (Lokal)' : 'Polling (Local)'}
 										</Badge>
 									{:else if bot.options?.mode === 'webhook'}
 										<Badge variant="outline" class="text-[11px]">
@@ -239,7 +242,7 @@
 									{/if}
 								</div>
 								<p class="text-xs text-muted-foreground">
-									Group tujuan: <strong>{groupName(bot.group_id)}</strong>
+									{i18n.locale === 'id' ? 'Group tujuan:' : 'Target group:'} <strong>{groupName(bot.group_id)}</strong>
 								</p>
 								{#if bot.options?.welcome}
 									<p class="text-xs text-muted-foreground">Welcome: {bot.options.welcome}</p>
@@ -251,13 +254,13 @@
 									Edit
 								</Button>
 								<Button variant="outline" size="sm" onclick={() => toggleBot(bot)}>
-									{bot.active ? 'Nonaktifkan' : 'Aktifkan'}
+									{bot.active ? (i18n.locale === 'id' ? 'Nonaktifkan' : 'Deactivate') : (i18n.locale === 'id' ? 'Aktifkan' : 'Activate')}
 								</Button>
 								<Button
 									variant="destructive"
 									size="icon"
 									onclick={() => deleteBot(bot)}
-									aria-label="Hapus bot"
+									aria-label={i18n.locale === 'id' ? 'Hapus bot' : 'Delete bot'}
 								>
 									<Trash2 class="size-4" />
 								</Button>

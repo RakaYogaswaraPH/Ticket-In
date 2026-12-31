@@ -47,7 +47,7 @@ class CustomProfileController < ApplicationController
     'preloader_duration' => %w[fast normal dramatic]
   }.freeze
 
-  SAFE_IMAGE_DATA_URL = /\Adata:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+\/=\s]+\z/
+  SAFE_IMAGE_DATA_URL = /\Adata:image\/(?:png|jpeg|jpg|webp|gif|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+\/=\s]+\z/
   SAFE_BANNER_DATA_URL = /\Adata:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+\/=\s]+\z/
   MAX_IMAGE_DATA_LENGTH = 750_000
   MAX_BANNER_DATA_LENGTH = 1_500_000
@@ -57,12 +57,42 @@ class CustomProfileController < ApplicationController
   def update
     permitted = params.permit(:firstname, :lastname, :email, :phone, :mobile, :department, :password)
 
-    user = User.find(current_user.id)
-    %i[firstname lastname email phone mobile department].each do |field|
-      user[field] = permitted[field] if permitted.key?(field)
+    fn = permitted[:firstname].to_s.strip if permitted.key?(:firstname)
+    ln = permitted[:lastname].to_s.strip if permitted.key?(:lastname)
+    dept = permitted[:department].to_s.strip if permitted.key?(:department)
+    ph = permitted[:phone].to_s.strip if permitted.key?(:phone)
+    mob = permitted[:mobile].to_s.strip if permitted.key?(:mobile)
+
+    return render json: { error: 'Nama depan maksimal 10 karakter.' }, status: :unprocessable_entity if fn && fn.length > 10
+    return render json: { error: 'Nama belakang maksimal 20 karakter.' }, status: :unprocessable_entity if ln && ln.length > 20
+    em = permitted[:email].to_s.strip if permitted.key?(:email)
+    return render json: { error: 'Email maksimal 30 karakter.' }, status: :unprocessable_entity if em && em.length > 30
+    return render json: { error: 'Departemen maksimal 30 karakter.' }, status: :unprocessable_entity if dept && dept.length > 30
+    if ph && (ph.length > 16 || (ph.present? && !ph.match?(/\A[0-9+\-\s]+\z/)))
+      return render json: { error: 'Nomor telepon maksimal 16 karakter dan hanya boleh angka, spasi, +, atau -.' }, status: :unprocessable_entity
+    end
+    if mob && (mob.length > 16 || (mob.present? && !mob.match?(/\A[0-9+\-\s]+\z/)))
+      return render json: { error: 'Nomor HP maksimal 16 karakter.' }, status: :unprocessable_entity
     end
 
+    user = User.find(current_user.id)
+    user.firstname  = fn   if permitted.key?(:firstname)
+    user.lastname   = ln   if permitted.key?(:lastname)
+    user.email      = permitted[:email].to_s.strip if permitted.key?(:email)
+    user.department = dept if permitted.key?(:department)
+    user.phone      = ph   if permitted.key?(:phone)
+    user.mobile     = mob  if permitted.key?(:mobile)
+
     if permitted[:password].present?
+      if params[:current_password].present?
+        auth = Auth.new(user.login.presence || user.email, params[:current_password].to_s)
+        begin
+          auth.valid!
+        rescue Auth::Error::Base
+          return render json: { error: 'Kata sandi saat ini tidak sesuai.' }, status: :unprocessable_entity
+        end
+      end
+
       pw = permitted[:password].to_s
       unless strong_password?(pw)
         return render json: {
@@ -135,7 +165,9 @@ class CustomProfileController < ApplicationController
     content_type = store.preferences.is_a?(Hash) ? (store.preferences['Mime-Type'] || store.preferences[:'Mime-Type']) : nil
     content_type = 'image/webp' if content_type.blank?
 
-    response.headers['Cache-Control'] = 'public, max-age=3600'
+    response.headers['Cache-Control'] = 'private, max-age=3600'
+    response.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    response.headers['X-Content-Type-Options'] = 'nosniff'
     send_data store.content, type: content_type, disposition: 'inline'
   end
 
@@ -163,6 +195,7 @@ class CustomProfileController < ApplicationController
       id: target.id,
       fullname: fullname,
       role_name: role_name,
+      department: target.department.presence,
       is_staff: is_staff,
       image: target.image,
       banner: serialize_user_banner(target)
@@ -170,16 +203,18 @@ class CustomProfileController < ApplicationController
 
     if viewer_is_admin
       payload[:email] = target.email
-      payload[:department] = target.department
       payload[:phone] = target.phone
       payload[:mobile] = target.mobile
     end
 
-    if is_staff
+    if is_staff && (can_view_agent_reviews?(current_user) || target.id == current_user.id)
+      payload[:can_view_reviews] = true
       payload[:average_rating] = target.respond_to?(:average_rating) ? target.average_rating.to_f.round(2) : 0.0
       payload[:total_ratings] = target.respond_to?(:total_ratings) ? target.total_ratings.to_i : 0
+    elsif is_staff
+      payload[:can_view_reviews] = false
     elsif (viewer_roles & %w[Admin Agent]).any?
-      tickets = Ticket.where(customer_id: target.id).order(created_at: :desc)
+      tickets = accessible_tickets_for_viewer.where(customer_id: target.id).order(created_at: :desc)
       payload[:can_view_tickets] = true
       payload[:ticket_count] = tickets.count
       payload[:recent_tickets] = tickets.limit(5).map do |t|
@@ -219,10 +254,11 @@ class CustomProfileController < ApplicationController
 
     closed_names = %w[closed selesai merged removed]
     closed_state_ids = Ticket::State.where('LOWER(name) IN (?)', closed_names).pluck(:id)
+    base_scope = accessible_tickets_for_viewer
     active_tickets_scope = if closed_state_ids.any?
-                             Ticket.where.not(state_id: closed_state_ids)
+                             base_scope.where.not(state_id: closed_state_ids)
                            else
-                             Ticket.all
+                             base_scope
                            end
     active_tickets = active_tickets_scope.includes(:state, :priority, :owner, :customer).order(updated_at: :desc).to_a
 
@@ -381,6 +417,7 @@ class CustomProfileController < ApplicationController
       firstname: target.firstname,
       lastname: target.lastname,
       role_name: role_name,
+      department: target.department.presence,
       is_staff: target_is_staff,
       is_self: is_self,
       viewer_is_admin: viewer_is_admin,
@@ -389,12 +426,14 @@ class CustomProfileController < ApplicationController
       banner: serialize_user_banner(target)
     }
 
-    if viewer_is_admin
+    if viewer_is_admin || is_self
       payload[:email] = target.email
-      payload[:department] = target.department
-      payload[:organization] = target.organization&.name
       payload[:phone] = target.phone
       payload[:mobile] = target.mobile
+    end
+
+    if viewer_is_admin
+      payload[:organization] = target.organization&.name
       payload[:created_at] = target.created_at
       payload[:login] = target.login
       payload[:active] = target.active
@@ -406,6 +445,12 @@ class CustomProfileController < ApplicationController
     end
 
     if target_is_staff
+      unless can_view_agent_reviews?(current_user) || is_self
+        payload[:can_view_reviews] = false
+        return render json: payload, status: :ok
+      end
+
+      payload[:can_view_reviews] = true
       can_see_ticket_details = viewer_is_admin || is_self
       reviews = []
 
@@ -450,7 +495,8 @@ class CustomProfileController < ApplicationController
         }
       end
     elsif viewer_is_admin || viewer_is_agent || is_self
-      tickets = Ticket.where(customer_id: target.id).order(created_at: :desc)
+      base_scope = is_self ? Ticket.where(customer_id: target.id) : accessible_tickets_for_viewer.where(customer_id: target.id)
+      tickets = base_scope.order(created_at: :desc)
       payload[:can_view_tickets] = true
       payload[:ticket_count] = tickets.count
       payload[:tickets] = tickets.limit(50).map do |t|
@@ -528,7 +574,8 @@ class CustomProfileController < ApplicationController
 
     render json: { ok: true }, status: :ok
   rescue => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    Rails.logger.error("[CustomProfileController#destroy_user] #{e.class}: #{e.message}")
+    render json: { error: 'Gagal menghapus akun pengguna.' }, status: :unprocessable_entity
   end
 
   # GET /api/v1/branding
@@ -589,7 +636,7 @@ class CustomProfileController < ApplicationController
           return render json: { error: 'Ukuran file gambar terlalu besar (maksimal ~500 KB).' }, status: :unprocessable_entity
         end
         unless raw.match?(SAFE_IMAGE_DATA_URL)
-          return render json: { error: 'Format file gambar tidak didukung. Gunakan PNG, SVG, WebP, JPG, atau ICO.' }, status: :unprocessable_entity
+          return render json: { error: 'Format file gambar tidak didukung. Gunakan PNG, WebP, JPG, GIF, atau ICO.' }, status: :unprocessable_entity
         end
 
         merged[key] = raw
@@ -605,15 +652,22 @@ class CustomProfileController < ApplicationController
     Setting.set('organization', merged['organization']) if Setting.exists?(name: 'organization')
 
     if params[:locale_default].present? && Setting.exists?(name: 'locale_default')
-      Setting.set('locale_default', params[:locale_default].to_s.strip)
+      loc = params[:locale_default].to_s.strip
+      if loc.match?(/\A[a-z]{2}(?:-[a-zA-Z]{2})?\z/)
+        Setting.set('locale_default', loc)
+      end
     end
     if params[:timezone_default].present? && Setting.exists?(name: 'timezone_default')
-      Setting.set('timezone_default', params[:timezone_default].to_s.strip)
+      tz = params[:timezone_default].to_s.strip
+      if defined?(TZInfo::Timezone) && TZInfo::Timezone.all_identifiers.include?(tz)
+        Setting.set('timezone_default', tz)
+      end
     end
 
     render json: branding_response_payload, status: :ok
   rescue => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    Rails.logger.error("[CustomProfileController#update_branding] #{e.class}: #{e.message}")
+    render json: { error: 'Gagal menyimpan konfigurasi branding.' }, status: :unprocessable_entity
   end
 
   # POST /api/v1/branding/reset
@@ -627,10 +681,47 @@ class CustomProfileController < ApplicationController
 
     render json: branding_response_payload, status: :ok
   rescue => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    Rails.logger.error("[CustomProfileController#reset_branding] #{e.class}: #{e.message}")
+    render json: { error: 'Gagal mereset konfigurasi branding.' }, status: :unprocessable_entity
   end
 
   private
+
+  def accessible_tickets_for_viewer
+    if current_user.roles.exists?(name: 'Admin') || (current_user.respond_to?(:permissions?) && current_user.permissions?('admin'))
+      Ticket.all
+    elsif current_user.respond_to?(:group_ids_access)
+      Ticket.where(group_id: current_user.group_ids_access('read'))
+    else
+      Ticket.where(customer_id: current_user.id)
+    end
+  end
+
+  def valid_banner_magic_bytes?(binary, mime)
+    return false if binary.blank?
+
+    case mime
+    when 'image/png'
+      binary.bytesize >= 8 && binary.byteslice(0, 8) == "\x89PNG\r\n\x1A\n".b
+    when 'image/jpeg'
+      binary.bytesize >= 3 && binary.byteslice(0, 3) == "\xFF\xD8\xFF".b
+    when 'image/webp'
+      binary.bytesize >= 12 &&
+        binary.byteslice(0, 4) == 'RIFF'.b &&
+        binary.byteslice(8, 4) == 'WEBP'.b
+    else
+      false
+    end
+  end
+
+  def can_view_agent_reviews?(user)
+    return false if user.blank?
+    return true if user.roles.exists?(name: 'Admin')
+
+    user.permissions?('agent_reviews')
+  rescue
+    false
+  end
 
   def can_view_users_overview?(user)
     return false if user.blank?
@@ -690,6 +781,7 @@ class CustomProfileController < ApplicationController
           end
     binary = Base64.decode64(match[2].gsub(/\s+/, ''))
     raise 'Ukuran gambar banner melebihi batas maksimal 1 MB.' if binary.bytesize > 1_100_000
+    raise 'Isi file gambar banner tidak sesuai dengan format yang diizinkan.' unless valid_banner_magic_bytes?(binary, mime)
 
     delete_user_banner_store!(user)
 

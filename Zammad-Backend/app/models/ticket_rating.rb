@@ -33,10 +33,17 @@ class TicketRating < ApplicationModel
 
     User.where(id: agent_id).update_all(average_rating: avg, total_ratings: total)
 
-    # Immediately broadcast updated stats to dashboard
+    # Immediately broadcast updated stats to dashboard (debounced with connection pooling)
+    return if Rails.cache.read('brisk:stats_generate_pending')
+
+    Rails.cache.write('brisk:stats_generate_pending', true, expires_in: 3.seconds)
     Thread.new do
       sleep 0.5
-      Stats.generate rescue nil
+      ActiveRecord::Base.connection_pool.with_connection do
+        Stats.generate rescue nil
+      end
+    ensure
+      Rails.cache.delete('brisk:stats_generate_pending') rescue nil
     end
   end
 end

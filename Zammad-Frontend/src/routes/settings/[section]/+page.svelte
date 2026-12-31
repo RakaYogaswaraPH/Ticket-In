@@ -2,6 +2,7 @@
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api/client.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { toast } from '#lib/stores/toast.svelte.js';
 	import type { ZammadLookupItem } from '#lib/types/zammad.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -32,6 +33,27 @@
 		| 'trigger'
 		| 'overview'
 		| 'job';
+
+	const sectionDescriptionsEn: Record<string, string> = {
+		overviews: 'Ticket queue views based on status, group, and owner conditions.',
+		'text-modules': 'Reusable text snippets to speed up agent ticket replies.',
+		macros: 'One-click quick actions to update ticket status, priority, group, or tags.',
+		tags: 'Manage labels/tags for categorizing tickets.',
+		calendars: 'Timezones and business hours used for SLA calculations.',
+		triggers: 'Automation rules executed when tickets are created or updated.',
+		'public-links': 'Quick links displayed on public/login pages.',
+		webhooks: 'Automated HTTP payload integration with external services.',
+		schedulers: 'Scheduled background jobs to process tickets periodically.',
+		web: 'Customer web portal and ticket submission form settings.',
+		'system-settings': 'Domain (FQDN), HTTP/HTTPS protocol, network, and storage configuration.',
+		security: 'Password policy, login attempt limits, sessions, and 2FA authentication.',
+		'ticket-settings': 'Ticket numbering format, Ticket Hook prefix, and automatic behavior.',
+		api: 'REST API access permissions for Token and Password authentication.',
+		maintenance: 'Enable maintenance mode and announcement message on the login page.',
+		monitoring: 'Backend service health status and background job queues.',
+		sessions: 'Active logged-in user sessions (useful for terminating stale sessions).',
+		version: 'Running Zammad backend engine version information.'
+	};
 
 	interface SectionConfig {
 		title: string;
@@ -710,14 +732,18 @@
 <div class="space-y-4">
 	<div class="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
 		<div class="min-w-0 flex-1">
-			<h2 class="text-xl font-bold tracking-tight">{config?.title ?? 'Pengaturan'}</h2>
-			<p class="text-sm text-muted-foreground">{config?.description ?? ''}</p>
+			<h2 class="text-xl font-bold tracking-tight">{config?.title ?? (i18n.locale === 'id' ? 'Pengaturan' : 'Settings')}</h2>
+			<p class="text-sm text-muted-foreground">
+				{i18n.locale === 'id'
+					? (config?.description ?? '')
+					: (sectionDescriptionsEn[sectionKey] ?? config?.description ?? '')}
+			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			{#if config?.mode !== 'kv'}
 				<div class="relative w-full @sm:w-52">
 					<Search class="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-					<Input type="text" bind:value={search} placeholder="Cari..." class="pl-9" />
+					<Input type="text" bind:value={search} placeholder={i18n.locale === 'id' ? 'Cari...' : 'Search...'} class="pl-9" />
 				</div>
 			{/if}
 			{#if sectionKey === 'monitoring'}
@@ -739,7 +765,7 @@
 			{#if config?.canCreate}
 				<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 					<Plus class="mr-2 size-4" />
-					Tambah
+					{i18n.locale === 'id' ? 'Tambah' : 'Add'}
 				</Button>
 			{/if}
 		</div>
@@ -768,7 +794,7 @@
 						<span class="text-sm font-medium capitalize">{k.replaceAll('_', ' ')}</span>
 						{#if k === 'healthy' && typeof v === 'boolean'}
 							<Badge variant={v ? 'default' : 'destructive'}>
-								{v ? 'Healthy (Normal)' : 'Gangguan Terdeteksi'}
+								{v ? 'Healthy (Normal)' : (i18n.locale === 'id' ? 'Gangguan Terdeteksi' : 'Issue Detected')}
 							</Badge>
 						{:else}
 							<span class="max-w-lg break-all font-mono text-xs text-muted-foreground">
@@ -784,7 +810,7 @@
 			{#if filteredItems.length === 0}
 				<Card.Root>
 					<Card.Content class="py-10 text-center text-sm text-muted-foreground">
-						Tidak ada pengaturan yang cocok.
+						{i18n.locale === 'id' ? 'Tidak ada pengaturan yang cocok.' : 'No matching settings found.'}
 					</Card.Content>
 				</Card.Root>
 			{:else}
@@ -810,7 +836,7 @@
 											void saveSetting(setting);
 										}}
 									>
-										{val ? 'Aktif' : 'Nonaktif'}
+										{val ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 									</Button>
 								{:else if selectOpts && selectOpts.length > 0}
 									<select
@@ -838,7 +864,7 @@
 									/>
 									<Button size="sm" variant="outline" class="shrink-0 whitespace-nowrap" onclick={() => saveSetting(setting)}>
 										<Save class="mr-1.5 size-3.5" />
-										Simpan
+										{i18n.locale === 'id' ? 'Simpan' : 'Save'}
 									</Button>
 								{:else}
 									<Input
@@ -849,7 +875,7 @@
 									/>
 									<Button size="sm" variant="outline" class="shrink-0 whitespace-nowrap" onclick={() => saveSetting(setting)}>
 										<Save class="mr-1.5 size-3.5" />
-										Simpan
+										{i18n.locale === 'id' ? 'Simpan' : 'Save'}
 									</Button>
 								{/if}
 							</div>
@@ -865,18 +891,18 @@
 					<table class="w-full min-w-[520px] text-left text-sm">
 						<thead class="border-b text-xs text-muted-foreground uppercase">
 							<tr>
-								<th class="py-2 pr-4">{sectionKey === 'sessions' ? 'Pengguna' : 'Nama'}</th>
-								<th class="py-2 pr-4">{sectionKey === 'sessions' ? 'Info Sesi' : 'Keterangan'}</th>
+								<th class="py-2 pr-4">{sectionKey === 'sessions' ? (i18n.locale === 'id' ? 'Pengguna' : 'User') : (i18n.locale === 'id' ? 'Nama' : 'Name')}</th>
+								<th class="py-2 pr-4">{sectionKey === 'sessions' ? (i18n.locale === 'id' ? 'Info Sesi' : 'Session Info') : (i18n.locale === 'id' ? 'Keterangan' : 'Description')}</th>
 								<th class="py-2 pr-4">Status</th>
 								{#if config?.canEdit || config?.canToggleActive || config?.canDelete}
-									<th class="py-2 text-right">Aksi</th>
+									<th class="py-2 text-right">{i18n.locale === 'id' ? 'Aksi' : 'Actions'}</th>
 								{/if}
 							</tr>
 						</thead>
 						<tbody class="divide-y">
 							{#if filteredItems.length === 0}
 								<tr>
-									<td colspan="4" class="py-8 text-center text-muted-foreground">Belum ada data.</td>
+									<td colspan="4" class="py-8 text-center text-muted-foreground">{i18n.locale === 'id' ? 'Belum ada data.' : 'No data yet.'}</td>
 								</tr>
 							{:else}
 								{#each filteredItems as item, idx (item.id ?? idx)}
@@ -888,12 +914,12 @@
 										<td class="py-2.5 pr-4 whitespace-nowrap">
 											{#if 'active' in item}
 												<Badge variant={item.active ? 'default' : 'outline'}>
-													{item.active ? 'Aktif' : 'Nonaktif'}
+													{item.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 												</Badge>
 											{:else if sectionKey === 'sessions'}
 												<Badge variant="default">Online</Badge>
 											{:else}
-												<Badge variant="secondary">Tersedia</Badge>
+												<Badge variant="secondary">{i18n.locale === 'id' ? 'Tersedia' : 'Available'}</Badge>
 											{/if}
 										</td>
 										{#if config?.canEdit || config?.canToggleActive || config?.canDelete}
@@ -907,7 +933,7 @@
 													{/if}
 													{#if config?.canToggleActive && 'active' in item}
 														<Button variant="outline" size="sm" onclick={() => toggleActive(item)}>
-															{item.active ? 'Nonaktifkan' : 'Aktifkan'}
+															{item.active ? (i18n.locale === 'id' ? 'Nonaktifkan' : 'Deactivate') : (i18n.locale === 'id' ? 'Aktifkan' : 'Activate')}
 														</Button>
 													{/if}
 													{#if config?.canDelete && item.id}
@@ -916,7 +942,7 @@
 															size="icon"
 															onclick={() => deleteItem(item)}
 															title={sectionKey === 'sessions' ? 'Putuskan Sesi' : 'Hapus'}
-															aria-label="Hapus"
+															aria-label={i18n.locale === 'id' ? 'Hapus' : 'Delete'}
 														>
 															<Trash2 class="size-4 text-destructive" />
 														</Button>
@@ -939,7 +965,7 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
 		<Card.Root class="max-h-[90vh] w-full max-w-lg overflow-y-auto">
 			<Card.Header class="flex flex-row items-center justify-between">
-				<Card.Title>Tambah {config.title}</Card.Title>
+				<Card.Title>{i18n.locale === 'id' ? 'Tambah' : 'Add'} {config.title}</Card.Title>
 				<Button variant="ghost" size="icon" onclick={() => (showCreate = false)}>
 					<X class="size-4" />
 				</Button>
@@ -980,7 +1006,7 @@
 					{:else if ['overview', 'macro', 'trigger', 'job'].includes(config.canCreate)}
 						{#if config.canCreate !== 'overview'}
 							<div class="space-y-1">
-								<Label for="c-note">Catatan / Deskripsi</Label>
+								<Label for="c-note">{i18n.locale === 'id' ? 'Catatan / Deskripsi' : 'Note / Description'}</Label>
 								<Input id="c-note" bind:value={formExtra1} placeholder="Deskripsi singkat..." />
 							</div>
 						{/if}
@@ -1132,7 +1158,7 @@
 					{/if}
 
 					<div class="flex justify-end gap-2 pt-2">
-						<Button type="button" variant="outline" onclick={() => (showCreate = false)}>Batal</Button>
+						<Button type="button" variant="outline" onclick={() => (showCreate = false)}>{i18n.locale === 'id' ? 'Batal' : 'Cancel'}</Button>
 						<Button type="submit" disabled={creating}>{creating ? 'Menyimpan...' : 'Simpan'}</Button>
 					</div>
 				</form>
@@ -1200,7 +1226,7 @@
 					{/if}
 					{#if 'note' in editingItem}
 						<div class="space-y-1">
-							<Label for="ed-note">Catatan</Label>
+							<Label for="ed-note">{i18n.locale === 'id' ? 'Catatan' : 'Note'}</Label>
 							<Input id="ed-note" bind:value={editNote} disabled={savingEdit} />
 						</div>
 					{/if}
@@ -1212,7 +1238,7 @@
 								disabled={savingEdit}
 								class="size-4 accent-primary"
 							/>
-							<span>Aktif</span>
+							<span>{i18n.locale === 'id' ? 'Aktif' : 'Active'}</span>
 						</label>
 					{/if}
 					<div class="flex justify-end gap-2 pt-2">

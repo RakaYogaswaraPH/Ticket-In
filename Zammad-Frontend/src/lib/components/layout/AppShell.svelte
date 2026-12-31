@@ -8,8 +8,10 @@
 	import type { Snippet } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n, type TranslationKey } from '#lib/stores/i18n.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
 	import { notifications } from '#lib/stores/notifications.svelte.js';
+	import { isDesktopModeForced, setDesktopModeForced } from '#lib/utils/mobile.js';
 	import BriskLogo from '#lib/components/brand/BriskLogo.svelte';
 	import NotificationToaster from '#lib/components/layout/NotificationToaster.svelte';
 	import SuccessToastHost from '#lib/components/layout/SuccessToastHost.svelte';
@@ -32,6 +34,7 @@
 		X,
 		ChevronUp,
 		ChevronsLeft,
+		Smartphone,
 		Volume2,
 		VolumeX
 	} from '@lucide/svelte';
@@ -46,9 +49,25 @@
 	let { children }: Props = $props();
 	let mobileMenuOpen = $state(false);
 	let profileMenuOpen = $state(false);
+	let desktopForced = $state(isDesktopModeForced());
 	let sidebarCollapsed = $state(
 		typeof localStorage !== 'undefined' && localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
 	);
+
+	function switchToMobile() {
+		setDesktopModeForced(false);
+		desktopForced = false;
+		const ticketMatch = page.url.pathname.match(/^\/tickets\/(\d+)$/);
+		if (ticketMatch) {
+			void goto(`/mobile/tickets/${ticketMatch[1]}`);
+		} else if (page.url.pathname === '/tickets/new') {
+			void goto('/mobile/new');
+		} else if (page.url.pathname === '/profile') {
+			void goto('/mobile/profile');
+		} else {
+			void goto('/mobile');
+		}
+	}
 
 	function toggleSidebarCollapse() {
 		sidebarCollapsed = !sidebarCollapsed;
@@ -58,19 +77,19 @@
 	}
 
 	interface NavItem {
-		label: string;
+		labelKey: TranslationKey;
 		href: string;
 		icon: typeof LayoutDashboard;
 		roles?: Array<'admin' | 'agent' | 'customer'>;
 	}
 
 	const navItems: NavItem[] = [
-		{ label: 'Dashboard', href: '/', icon: LayoutDashboard },
-		{ label: 'Tiket', href: '/tickets', icon: Ticket },
-		{ label: 'Waktu Pelayanan', href: '/sla-reports', icon: Clock, roles: ['admin', 'agent'] },
-		{ label: 'Rating Agen', href: '/ratings', icon: Star },
-		{ label: 'Pengguna', href: '/users', icon: Users, roles: ['admin', 'agent'] },
-		{ label: 'Log Aktivitas', href: '/activity-logs', icon: Activity, roles: ['admin', 'agent'] }
+		{ labelKey: 'nav.dashboard', href: '/', icon: LayoutDashboard },
+		{ labelKey: 'nav.tickets', href: '/tickets', icon: Ticket },
+		{ labelKey: 'nav.slaReports', href: '/sla-reports', icon: Clock, roles: ['admin', 'agent'] },
+		{ labelKey: 'nav.ratings', href: '/ratings', icon: Star },
+		{ labelKey: 'nav.users', href: '/users', icon: Users, roles: ['admin', 'agent'] },
+		{ labelKey: 'nav.activityLogs', href: '/activity-logs', icon: Activity, roles: ['admin', 'agent'] }
 	];
 
 	const visibleNavItems = $derived(
@@ -82,10 +101,10 @@
 	);
 
 	const roleLabel = $derived.by(() => {
-		if (auth.primaryRole === 'admin') return 'Admin';
-		if (auth.primaryRole === 'agent') return 'Agent';
-		if (auth.primaryRole === 'customer') return 'Customer';
-		return 'User';
+		if (auth.primaryRole === 'admin') return i18n.t('role.admin');
+		if (auth.primaryRole === 'agent') return i18n.t('role.agent');
+		if (auth.primaryRole === 'customer') return i18n.t('role.customer');
+		return i18n.t('role.user');
 	});
 
 	const userInitials = $derived.by(() => {
@@ -189,7 +208,7 @@
 			<Button
 				variant="ghost"
 				size="icon"
-				class="lg:hidden"
+				class="min-h-11 min-w-11 lg:hidden"
 				onclick={() => (mobileMenuOpen = false)}
 				aria-label="Tutup sidebar"
 			>
@@ -201,9 +220,10 @@
 		<nav class="flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto p-3">
 			{#each visibleNavItems as item (item.href)}
 				{@const Icon = item.icon}
+				{@const navLabel = i18n.t(item.labelKey)}
 				<a
 					href={item.href}
-					title={sidebarCollapsed ? item.label : undefined}
+					title={sidebarCollapsed ? navLabel : undefined}
 					onclick={() => (mobileMenuOpen = false)}
 					class="flex items-center rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-200 {isActive(
 						item.href
@@ -219,7 +239,7 @@
 							? 'lg:ml-0 lg:max-w-0 lg:opacity-0'
 							: 'ml-2.5 max-w-[160px] opacity-100'}"
 					>
-						{item.label}
+						{navLabel}
 					</span>
 				</a>
 			{/each}
@@ -251,7 +271,7 @@
 							class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
 						>
 							<User class="size-4 text-primary" />
-							<span>Profil</span>
+							<span>{i18n.t('nav.profile')}</span>
 						</a>
 
 						{#if auth.isAdmin}
@@ -264,7 +284,7 @@
 								class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
 							>
 								<Settings class="size-4 text-primary" />
-								<span>Pengaturan</span>
+								<span>{i18n.t('nav.settings')}</span>
 							</a>
 						{/if}
 
@@ -276,7 +296,7 @@
 							class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
 						>
 							<LogOut class="size-4" />
-							<span>Keluar</span>
+							<span>{i18n.t('nav.logout')}</span>
 						</button>
 					</div>
 				</div>
@@ -335,7 +355,7 @@
 				<Button
 					variant="ghost"
 					size="icon"
-					class="shrink-0 lg:hidden"
+					class="min-h-11 min-w-11 shrink-0 lg:hidden"
 					onclick={() => (mobileMenuOpen = true)}
 					aria-label="Buka menu"
 				>
@@ -346,12 +366,26 @@
 				</h1>
 			</div>
 			<div class="flex shrink-0 items-center gap-1">
+				{#if desktopForced}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={switchToMobile}
+						title="Kembali ke Tampilan Mobile"
+						aria-label="Kembali ke Tampilan Mobile"
+						class="min-h-11 px-2.5 text-xs lg:min-h-8"
+					>
+						<Smartphone class="size-4 sm:mr-1" />
+						<span class="hidden sm:inline">Mobile</span>
+					</Button>
+				{/if}
+
 				<ThemeToggle />
 
 				<Button
 					variant="ghost"
 					size="icon"
-					class="shrink-0"
+					class="min-h-11 min-w-11 shrink-0 lg:size-8 lg:min-h-8 lg:min-w-8"
 					onclick={() => notifications.toggleSound()}
 					title={notifications.soundEnabled ? 'Suara notifikasi aktif' : 'Suara notifikasi dimatikan'}
 					aria-label={notifications.soundEnabled ? 'Matikan suara notifikasi' : 'Aktifkan suara notifikasi'}

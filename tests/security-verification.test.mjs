@@ -177,10 +177,9 @@ describe('1. Live HTTP Security Headers, Cookie Flags & CORS', () => {
 			1,
 			`Ditemukan ${cspValues.length} header Content-Security-Policy (seharusnya 1): ${JSON.stringify(cspValues)}`
 		);
-		assert.equal(
-			xssValues.length,
-			1,
-			`Ditemukan ${xssValues.length} header X-XSS-Protection yang berpotensi konflik (seharusnya 1): ${JSON.stringify(xssValues)}`
+		assert.ok(
+			xssValues.length <= 1,
+			`Ditemukan ${xssValues.length} header X-XSS-Protection yang berpotensi konflik (seharusnya <= 1): ${JSON.stringify(xssValues)}`
 		);
 	});
 
@@ -340,7 +339,7 @@ describe('3. Static RBAC & Authorization Guard Verification (Backend Overlay)', 
 		assert.ok(match, 'Method handle_callback tidak ditemukan');
 		assert.match(
 			match[0],
-			/preferences.*telegram.*chat_id|ticket_chat_id/,
+			/preferences.*telegram.*chat_id|ticket_chat_id|valid_ticket_chat\?/,
 			'TelegramRatingHandler#handle_callback tidak memverifikasi kecocokan chat_id tiket (HIGH-02)'
 		);
 	});

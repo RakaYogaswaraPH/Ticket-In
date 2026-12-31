@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
-	import { fade, fly } from 'svelte/transition';
+	import { fade, fly, slide, type TransitionConfig } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { formatPriorityLabel } from '#lib/utils.js';
+	import { formatPriorityLabel, formatStateLabel } from '#lib/utils.js';
 	import { sanitizeHtml } from '#lib/utils/sanitize.js';
 	import { ticketReplySchema } from '#lib/schemas/security.js';
 	import {
@@ -47,7 +49,8 @@
 		FileText,
 		Download,
 		X,
-		ZoomIn
+		ZoomIn,
+		ChevronDown
 	} from '@lucide/svelte';
 
 	const ticketId = $derived(page.params.id);
@@ -57,6 +60,62 @@
 	let usersById = $state<Record<string, ZammadUser>>({});
 	let slaDetail = $state<TicketSlaDetail | null>(null);
 	let ratingDetail = $state<TicketRatingDetail | null>(null);
+	let agentsDropdownOpen = $state(false);
+
+	interface ParticipatingAgent {
+		key: string;
+		id?: number;
+		name: string;
+	}
+
+	const participatingAgents = $derived.by((): ParticipatingAgent[] => {
+		if (!ticket) return [];
+		const map = new Map<string, ParticipatingAgent>();
+		const custId = ticket.customer_id;
+		const custLogin = (ticket.customer ?? '').trim().toLowerCase();
+
+		const addAgent = (id: number | undefined, rawName: string | undefined) => {
+			const cleanName = (rawName ?? '').trim();
+			if (!cleanName || cleanName === '-') return;
+			if (id && (id === 1 || (custId && id === custId))) return;
+			if (!id && custLogin && cleanName.toLowerCase() === custLogin) return;
+			const key = id ? `id:${id}` : `name:${cleanName.toLowerCase()}`;
+			if (!map.has(key)) {
+				map.set(key, { key, id, name: cleanName });
+			}
+		};
+
+		// 1. Ticket owner / resolved handler
+		if (ticket.owner_id && ticket.owner_id !== 1 && ticket.owner_id !== custId) {
+			const ownerUser = usersById[String(ticket.owner_id)];
+			const ownerName =
+				ownerUser?.fullname ||
+				[ownerUser?.firstname, ownerUser?.lastname].filter(Boolean).join(' ') ||
+				ticket.handled_by_name ||
+				ticket.owner ||
+				ticket.handled_by;
+			addAgent(ticket.owner_id, ownerName);
+		} else if (ticket.handled_by && ticket.handled_by !== '-') {
+			addAgent(undefined, ticket.handled_by_name || ticket.handled_by);
+		}
+
+		// 2. Any non-customer user who posted an article/message in this ticket
+		for (const art of articles) {
+			const uid = art.created_by_id;
+			if (!uid || uid === 1 || (custId && uid === custId)) continue;
+			const u = usersById[String(uid)];
+			const name =
+				u?.fullname ||
+				[u?.firstname, u?.lastname].filter(Boolean).join(' ') ||
+				(art.created_by && art.created_by !== '-' ? art.created_by : '') ||
+				(art.from && art.from !== '-' ? art.from : '');
+			if (name) {
+				addAgent(uid, name);
+			}
+		}
+
+		return Array.from(map.values());
+	});
 
 	let states = $state<ZammadLookupItem[]>([]);
 	let priorities = $state<ZammadLookupItem[]>([]);
@@ -233,6 +292,19 @@
 
 	function removePendingAttachment(id: string) {
 		pendingAttachments = pendingAttachments.filter((a) => a.id !== id);
+	}
+
+	function bubbleIn(
+		_node: Element,
+		{ isMe = false, duration = 340 }: { isMe?: boolean; duration?: number } = {}
+	): TransitionConfig {
+		const xOffset = isMe ? 18 : -18;
+		return {
+			duration,
+			easing: cubicOut,
+			css: (t, u) =>
+				`opacity: ${Math.min(1, t * 1.15).toFixed(3)}; transform: translate3d(${(u * xOffset).toFixed(1)}px, ${(u * 14).toFixed(1)}px, 0) scale(${(0.94 + t * 0.06).toFixed(4)});`
+		};
 	}
 
 	function attachmentUrl(articleId: number, att: ZammadArticleAttachment, inline = false): string {
@@ -449,7 +521,7 @@
 				{#if ticket}
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="text-sm font-semibold text-muted-foreground">#{ticket.number}</span>
-						<Badge class="capitalize">{ticket.state ?? 'open'}</Badge>
+						<Badge class="capitalize">{formatStateLabel(ticket.state ?? 'open')}</Badge>
 						<Badge variant="outline">{formatPriorityLabel(ticket.priority)}</Badge>
 					</div>
 					<h2 class="truncate text-lg font-bold tracking-tight sm:text-2xl">{ticket.title}</h2>
@@ -510,8 +582,8 @@
 	{:else if ticket}
 		<div class="animate-brisk-fade-up grid gap-6 @4xl:grid-cols-3">
 			<!-- Left: Clean Chat Bubbles Directly on Page (no outer Card wrapper) -->
-			<div class="min-w-0 space-y-6 @4xl:col-span-2">
-				<div class="space-y-3">
+			<div class="flex min-h-[calc(100dvh-13.5rem)] min-w-0 flex-col gap-6 @4xl:col-span-2">
+				<div class="flex-1 space-y-3">
 					{#if articles.length === 0}
 						<Card.Root>
 							<Card.Content class="py-8 text-center text-sm text-muted-foreground">
@@ -526,9 +598,9 @@
 							{@const senderName =
 								sender?.fullname ||
 								[sender?.firstname, sender?.lastname].filter(Boolean).join(' ') ||
-								article.created_by ||
-								article.from ||
-								'Pengguna'}
+								(article.created_by && article.created_by !== '-' ? article.created_by : '') ||
+								(article.from && article.from !== '-' ? article.from : '') ||
+								(i18n.locale === 'id' ? 'Pengguna' : 'User')}
 							{@const avatarHash = isMe ? auth.user?.image : sender?.image}
 
 							{#if shouldShowDateDivider(idx)}
@@ -541,7 +613,10 @@
 								</div>
 							{/if}
 
-							<div class="flex items-start gap-2.5 {isMe ? 'justify-end' : 'justify-start'}">
+							<div
+								in:bubbleIn={{ isMe }}
+								class="flex items-start gap-2.5 {isMe ? 'justify-end' : 'justify-start'}"
+							>
 								{#if !isMe}
 									<UserAvatarHoverCard
 										userId={sender?.id ?? article.created_by_id}
@@ -574,11 +649,11 @@
 									</div>
 
 									{#if article.content_type?.includes('html')}
-										<div class="prose prose-sm dark:prose-invert max-w-none break-words text-sm leading-relaxed">
+										<div class="prose prose-sm dark:prose-invert max-w-none break-words [overflow-wrap:anywhere] text-sm leading-relaxed">
 											{@html sanitizeHtml(article.body)}
 										</div>
 									{:else}
-										<p class="whitespace-pre-wrap text-sm leading-relaxed">
+										<p class="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">
 											{article.body}
 										</p>
 									{/if}
@@ -658,7 +733,7 @@
 
 				<!-- Compact Sticky Reply Composer -->
 				<div
-					class="sticky bottom-3 z-20 rounded-xl border bg-card/95 p-3 shadow-lg shadow-black/[0.06] backdrop-blur-md"
+					class="sticky bottom-3 z-20 mt-auto rounded-xl border bg-card/95 p-3 shadow-lg shadow-black/[0.06] backdrop-blur-md"
 				>
 					{#if successMessage}
 						<div
@@ -787,22 +862,72 @@
 							<span class="text-muted-foreground">Customer</span>
 							<span class="font-medium">{ticket.customer ?? '-'}</span>
 						</div>
-						<div class="flex justify-between gap-3">
-							<span class="shrink-0 text-muted-foreground">Agent</span>
-							<span class="truncate font-medium">
-								{ticket.handled_by ||
-									(ticket.owner && ticket.owner !== '-' ? ticket.owner : null) ||
-									(ticket.updated_by &&
-									ticket.updated_by !== '-' &&
-									ticket.updated_by !== ticket.customer
-										? ticket.updated_by
-										: 'Belum ditugaskan')}
-							</span>
+						<div class="space-y-1.5">
+							<div class="flex items-center justify-between gap-3">
+								<span class="shrink-0 text-muted-foreground">Agent</span>
+								{#if participatingAgents.length === 0}
+									<span class="truncate font-medium text-muted-foreground">
+										{i18n.locale === 'id' ? 'Belum ditugaskan' : 'Unassigned'}
+									</span>
+								{:else if participatingAgents.length === 1}
+									<span class="truncate font-medium">
+										{#if participatingAgents[0].id}
+											<button
+												type="button"
+												onclick={() => goto(`/users/${participatingAgents[0].id}`)}
+												class="cursor-pointer font-medium hover:text-primary hover:underline"
+											>
+												{participatingAgents[0].name}
+											</button>
+										{:else}
+											{participatingAgents[0].name}
+										{/if}
+									</span>
+								{:else}
+									<button
+										type="button"
+										onclick={() => (agentsDropdownOpen = !agentsDropdownOpen)}
+										class="inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted"
+									>
+										<span>
+											{participatingAgents.length} {i18n.locale === 'id' ? 'agen' : 'agents'}
+										</span>
+										<ChevronDown
+											class="size-3.5 text-muted-foreground transition-transform duration-200 {agentsDropdownOpen ? 'rotate-180' : ''}"
+										/>
+									</button>
+								{/if}
+							</div>
+
+							{#if participatingAgents.length > 1 && agentsDropdownOpen}
+								<div
+									transition:slide={{ duration: 180, easing: cubicOut }}
+									class="space-y-1 rounded-lg border bg-muted/25 p-2"
+								>
+									{#each participatingAgents as ag (ag.key)}
+										<div class="flex items-center justify-between text-xs">
+											{#if ag.id}
+												<button
+													type="button"
+													onclick={() => goto(`/users/${ag.id}`)}
+													class="cursor-pointer truncate font-medium text-foreground hover:text-primary hover:underline"
+												>
+													{ag.name}
+												</button>
+											{:else}
+												<span class="truncate font-medium text-foreground">{ag.name}</span>
+											{/if}
+										</div>
+									{/each}
+								</div>
+							{/if}
 						</div>
-						<div class="flex justify-between">
-							<span class="text-muted-foreground">Group</span>
-							<span class="font-medium">{ticket.group ?? '-'}</span>
-						</div>
+						{#if auth.isAgent}
+							<div class="flex justify-between">
+								<span class="text-muted-foreground">Group</span>
+								<span class="font-medium">{ticket.group ?? '-'}</span>
+							</div>
+						{/if}
 						<div class="flex justify-between">
 							<span class="text-muted-foreground">Dibuat</span>
 							<span class="text-xs">{formatDate(ticket.created_at)}</span>
@@ -854,7 +979,7 @@
 										class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
 									>
 										{#each states as s (s.id)}
-											<option value={String(s.id)}>{s.name}</option>
+											<option value={String(s.id)}>{formatStateLabel(s.name)}</option>
 										{/each}
 									</select>
 								</div>

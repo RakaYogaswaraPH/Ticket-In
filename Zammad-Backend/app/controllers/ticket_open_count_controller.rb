@@ -10,12 +10,25 @@ class TicketOpenCountController < ApplicationController
   # 3. Currently logged-in agent rating & total reviews (live per agent)
   # 4. Fastest & slowest SLA duration from closed tickets
   def index
-    # 1. Open tickets count (dynamic: any ticket in open state category)
-    open_state_ids = Ticket::State.by_category_ids(:open)
-    open_count = Ticket.where(state_id: open_state_ids).count
+    is_staff = current_user&.roles&.exists?(name: %w[Admin Agent]) ||
+               (current_user&.respond_to?(:permissions?) && (current_user.permissions?('ticket.agent') || current_user.permissions?('admin')))
+    is_admin = current_user&.roles&.exists?(name: 'Admin') ||
+               (current_user&.respond_to?(:permissions?) && current_user.permissions?('admin'))
 
-    # 2. Total tickets in the system
-    total_count = Ticket.count
+    base_scope = if is_admin
+                   Ticket.all
+                 elsif is_staff && current_user.respond_to?(:group_ids_access)
+                   Ticket.where(group_id: current_user.group_ids_access('read'))
+                 else
+                   Ticket.where(customer_id: current_user&.id)
+                 end
+
+    # 1. Open tickets count (dynamic: any ticket in open state category within caller's scope)
+    open_state_ids = Ticket::State.by_category_ids(:open)
+    open_count = base_scope.where(state_id: open_state_ids).count
+
+    # 2. Total tickets within caller's scope
+    total_count = base_scope.count
 
     # 3. Agent reviews & rating for currently logged in agent
     agent_id = current_user ? current_user.id : nil
@@ -28,8 +41,8 @@ class TicketOpenCountController < ApplicationController
       agent_avg_rating = 0.0
     end
 
-    # 4. SLA Durations (Fastest & Slowest from closed tickets)
-    closed_scope = Ticket.joins(:state).where(ticket_states: { name: 'closed' }).where.not(close_in_min: nil)
+    # 4. SLA Durations (Fastest & Slowest from closed tickets within caller's scope)
+    closed_scope = base_scope.joins(:state).where(ticket_states: { name: 'closed' }).where.not(close_in_min: nil)
     raw_durations = closed_scope.pick(
       Arel.sql('MIN(tickets.close_in_min)'),
       Arel.sql('MAX(tickets.close_in_min)')
@@ -53,6 +66,14 @@ class TicketOpenCountController < ApplicationController
 
   # POST/DELETE /api/v1/ticket_open_count/clear_activity
   def clear_activity
+    unless current_user&.permissions?('admin') || current_user&.roles&.exists?(name: 'Admin')
+      return render json: {
+        result:  'error',
+        success: false,
+        error:   'Akses ditolak. Hanya Administrator yang dapat menghapus log aktivitas.'
+      }, status: :forbidden
+    end
+
     count = ActivityStream.count
     ActivityStream.delete_all
 
@@ -63,8 +84,8 @@ class TicketOpenCountController < ApplicationController
       message:       "Berhasil menghapus #{count} log aktivitas."
     }, status: :ok
   rescue => e
-    logger.error "Clear ActivityStream error: #{e.message}"
-    render json: { result: 'error', success: false, error: e.message }, status: :internal_server_error
+    logger.error "Clear ActivityStream error: #{e.class}: #{e.message}"
+    render json: { result: 'error', success: false, error: 'Gagal menghapus log aktivitas.' }, status: :internal_server_error
   end
 
   private

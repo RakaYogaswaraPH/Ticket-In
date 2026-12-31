@@ -20,6 +20,7 @@
 		banner?: Partial<ProfileBanner> | null;
 		average_rating?: number;
 		total_ratings?: number;
+		can_view_reviews?: boolean;
 		can_view_tickets?: boolean;
 		ticket_count?: number;
 		recent_tickets?: HoverTicketSummary[];
@@ -41,6 +42,7 @@
 <script lang="ts">
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
+	import { goto } from '$app/navigation';
 	import { api } from '#lib/api/client.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import {
@@ -54,12 +56,14 @@
 		userId,
 		name,
 		avatarHash = null,
-		side = 'left'
+		side = 'left',
+		disablePopover = false
 	}: {
 		userId?: number;
 		name: string;
 		avatarHash?: string | null;
 		side?: 'left' | 'right';
+		disablePopover?: boolean;
 	} = $props();
 
 	let open = $state(false);
@@ -98,6 +102,7 @@
 	}
 
 	function handleEnter() {
+		if (disablePopover) return;
 		if (closeTimer) {
 			clearTimeout(closeTimer);
 			closeTimer = null;
@@ -121,9 +126,10 @@
 	onfocusin={handleEnter}
 	onfocusout={handleLeave}
 >
-	{#if userId}
-		<a
-			href="/users/{userId}"
+	{#if userId && !disablePopover}
+		<button
+			type="button"
+			onclick={() => goto(`/users/${userId}`)}
 			aria-label="Lihat profil {name}"
 			class="flex size-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border bg-card text-[11px] font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 		>
@@ -132,7 +138,7 @@
 			{:else}
 				{initials(name)}
 			{/if}
-		</a>
+		</button>
 	{:else}
 		<div
 			aria-label="Profil {name}"
@@ -146,10 +152,10 @@
 		</div>
 	{/if}
 
-	{#if open && userId}
+	{#if open && userId && !disablePopover}
 		<div
 			transition:fly={{ y: 6, duration: 160, easing: cubicOut }}
-			class="absolute top-10 z-50 w-72 overflow-hidden rounded-xl border bg-popover text-left text-popover-foreground shadow-lg {side ===
+			class="absolute top-10 z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-popover text-left text-popover-foreground shadow-lg {side ===
 			'right'
 				? 'right-0'
 				: 'left-0'}"
@@ -175,7 +181,11 @@
 							aria-hidden="true"
 						></div>
 					{/if}
-					<a href="/users/{userId}" class="relative z-10 flex items-center gap-3 rounded-lg transition-opacity hover:opacity-90">
+					<button
+						type="button"
+						onclick={() => goto(`/users/${userId}`)}
+						class="relative z-10 flex w-full cursor-pointer items-center gap-3 rounded-lg text-left transition-opacity hover:opacity-90"
+					>
 						<div
 							class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 {darkBanner
 								? 'border-white/80'
@@ -210,7 +220,7 @@
 								{display.role_name}
 							</Badge>
 						</div>
-					</a>
+					</button>
 				</div>
 
 				<div class="px-3.5 pb-3.5">
@@ -237,7 +247,7 @@
 						</div>
 					{/if}
 
-					{#if display.is_staff}
+					{#if display.is_staff && display.can_view_reviews !== false && display.average_rating !== undefined}
 						<div class="mt-2.5 flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-xs">
 							<div class="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
 								<Star class="size-3.5 fill-amber-400 text-amber-500" />
@@ -287,12 +297,13 @@
 					{/if}
 
 					<div class="mt-2.5 border-t pt-2">
-						<a
-							href="/users/{userId}"
-							class="flex w-full items-center justify-center rounded-lg border bg-muted/40 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+						<button
+							type="button"
+							onclick={() => goto(`/users/${userId}`)}
+							class="flex w-full cursor-pointer items-center justify-center rounded-lg border bg-muted/40 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
 						>
 							Lihat Profil Lengkap
-						</a>
+						</button>
 					</div>
 				</div>
 			{/if}

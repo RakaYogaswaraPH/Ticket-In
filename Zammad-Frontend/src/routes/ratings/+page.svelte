@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
@@ -45,9 +46,16 @@
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) {
 				summaryError =
-					'Endpoint /api/v1/agent_rating belum di-mount di backend (perlu route ticket_ratings.rb).';
+					i18n.locale === 'id'
+						? 'Endpoint /api/v1/agent_rating belum di-mount di backend (perlu route ticket_ratings.rb).'
+						: 'Endpoint /api/v1/agent_rating is not mounted on the backend (requires ticket_ratings.rb route).';
 			} else {
-				summaryError = err instanceof ApiError ? err.message : 'Gagal memuat ringkasan rating.';
+				summaryError =
+					err instanceof ApiError
+						? err.message
+						: i18n.locale === 'id'
+							? 'Gagal memuat ringkasan rating.'
+							: 'Failed to load rating summary.';
 			}
 		} finally {
 			loadingSummary = false;
@@ -93,7 +101,11 @@
 			draftsByTicket = nextDrafts;
 		} catch (err) {
 			customerError =
-				err instanceof ApiError ? err.message : 'Gagal memuat daftar tiket Anda.';
+				err instanceof ApiError
+					? err.message
+					: i18n.locale === 'id'
+						? 'Gagal memuat daftar tiket Anda.'
+						: 'Failed to load your tickets.';
 		} finally {
 			loadingCustomer = false;
 		}
@@ -112,10 +124,16 @@
 				ticket_id: ticketId,
 				ratings: ratingsPayload
 			});
-			submitSuccess = res.message ?? 'Rating berhasil disimpan.';
+			submitSuccess =
+				res.message ?? (i18n.locale === 'id' ? 'Rating berhasil disimpan.' : 'Rating saved successfully.');
 			await loadCustomerClosedTickets();
 		} catch (err) {
-			customerError = err instanceof ApiError ? err.message : 'Gagal mengirim rating.';
+			customerError =
+				err instanceof ApiError
+					? err.message
+					: i18n.locale === 'id'
+						? 'Gagal mengirim rating.'
+						: 'Failed to submit rating.';
 		} finally {
 			submittingTicketId = null;
 		}
@@ -138,19 +156,29 @@
 </script>
 
 <svelte:head>
-	<title>Rating Agen — {branding.config.app_name}</title>
+	<title>{i18n.locale === 'id' ? 'Rating Agen' : 'Agent Ratings'} — {branding.config.app_name}</title>
 </svelte:head>
 
 <div class="space-y-6">
 	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 		<div class="min-w-0 flex-1">
 			<h2 class="text-2xl font-bold tracking-tight">
-				{auth.isAgent ? 'Performa Rating Saya' : 'Beri Rating Layanan'}
+				{auth.isAgent
+					? i18n.locale === 'id'
+						? 'Performa Rating Saya'
+						: 'My Rating Performance'
+					: i18n.locale === 'id'
+						? 'Beri Rating Layanan'
+						: 'Rate Support Service'}
 			</h2>
 			<p class="text-sm text-muted-foreground">
 				{auth.isAgent
-					? 'Pantau ulasan dan kepuasan pelanggan terhadap penanganan tiket Anda.'
-					: 'Berikan penilaian untuk tiket Anda yang telah selesai ditangani petugas.'}
+					? i18n.locale === 'id'
+						? 'Pantau ulasan dan kepuasan pelanggan terhadap penanganan tiket Anda.'
+						: 'Track customer reviews and satisfaction with your ticket handling.'
+					: i18n.locale === 'id'
+						? 'Berikan penilaian untuk tiket Anda yang telah selesai ditangani petugas.'
+						: 'Rate your tickets that have been resolved by support agents.'}
 			</p>
 		</div>
 
@@ -178,92 +206,94 @@
 				<span>{summaryError}</span>
 			</div>
 		{:else if loadingSummary}
-			<div class="grid gap-4 @3xl:grid-cols-3">
-				<Card.Root>
-					<Card.Header class="space-y-2">
-						<Skeleton class="h-4 w-32" />
-						<Skeleton class="h-10 w-24" />
+			<div class="grid items-stretch gap-3.5 @3xl:grid-cols-3">
+				<Card.Root class="flex h-full flex-col justify-between gap-2 py-4">
+					<Card.Header class="space-y-1.5 px-5 pb-0">
+						<Skeleton class="h-3.5 w-32" />
+						<Skeleton class="h-9 w-24" />
 					</Card.Header>
-					<Card.Content class="space-y-2">
+					<Card.Content class="space-y-1.5 px-5 pt-0">
 						<Skeleton class="h-4 w-28" />
 						<Skeleton class="h-3 w-40" />
 					</Card.Content>
 				</Card.Root>
-				<Card.Root class="@3xl:col-span-2">
-					<Card.Header><Skeleton class="h-5 w-36" /></Card.Header>
-					<Card.Content class="space-y-3">
+				<Card.Root class="flex h-full flex-col justify-between gap-2.5 py-4 @3xl:col-span-2">
+					<Card.Header class="px-5 pb-0"><Skeleton class="h-5 w-32" /></Card.Header>
+					<Card.Content class="space-y-2 px-5 pt-0">
 						{#each [1, 2, 3, 4, 5] as row (row)}
 							<div class="flex items-center gap-3">
 								<Skeleton class="h-3 w-10" />
-								<Skeleton class="h-2.5 flex-1 rounded-full" />
+								<Skeleton class="h-2 flex-1 rounded-full" />
 								<Skeleton class="h-3 w-6" />
 							</div>
 						{/each}
 					</Card.Content>
 				</Card.Root>
 			</div>
-			<Card.Root>
-				<Card.Header><Skeleton class="h-5 w-32" /></Card.Header>
-				<Card.Content class="space-y-3">
+			<Card.Root class="gap-3 py-4">
+				<Card.Header class="px-5 pb-0"><Skeleton class="h-5 w-32" /></Card.Header>
+				<Card.Content class="space-y-3 px-5 pt-0">
 					{#each [1, 2, 3] as row (row)}
 						<Skeleton class="h-14 w-full" />
 					{/each}
 				</Card.Content>
 			</Card.Root>
 		{:else if summary && summary.is_agent}
-			<div class="animate-brisk-fade-up grid gap-4 @3xl:grid-cols-3">
-				<Card.Root>
-					<Card.Header>
-						<Card.Description>Rata-Rata Rating Anda</Card.Description>
-						<Card.Title class="flex items-baseline gap-2 text-4xl">
+			<div class="animate-brisk-fade-up grid items-stretch gap-3.5 @3xl:grid-cols-3">
+				<Card.Root class="flex h-full flex-col justify-between gap-2 py-4">
+					<Card.Header class="gap-2 px-5 pb-0">
+						<Card.Description class="text-sm font-semibold text-foreground">{i18n.locale === 'id' ? 'Rata-Rata Rating Anda' : 'Your Average Rating'}</Card.Description>
+						<Card.Title class="flex items-baseline gap-2 text-[2.6rem] leading-none font-bold tracking-tight tabular-nums">
 							<span>{summary.average_rating.toFixed(1)}</span>
-							<span class="text-base font-normal text-muted-foreground">/ 5.0</span>
+							<span class="text-lg font-medium text-muted-foreground">/ 5.0</span>
 						</Card.Title>
 					</Card.Header>
-					<Card.Content class="space-y-2">
-						<div class="flex items-center gap-1 text-amber-500">
+					<Card.Content class="space-y-2 px-5 pt-0">
+						<div class="flex items-center gap-1.5 text-amber-500">
 							{#each [1, 2, 3, 4, 5] as star (star)}
 								<Star
-									class="size-4 {star <= Math.round(summary.average_rating)
+									class="size-5 {star <= Math.round(summary.average_rating)
 										? 'fill-amber-500'
 										: 'text-muted'}"
 								/>
 							{/each}
 						</div>
 						<p class="text-xs text-muted-foreground">
-							Dari total {summary.total_ratings} ulasan pelanggan
+							{i18n.locale === 'id'
+								? `Dari total ${summary.total_ratings} ulasan pelanggan`
+								: `Based on ${summary.total_ratings} customer ${summary.total_ratings === 1 ? 'review' : 'reviews'}`}
 						</p>
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="@3xl:col-span-2">
-					<Card.Header>
-						<Card.Title class="text-base">Distribusi Bintang</Card.Title>
+				<Card.Root class="flex h-full flex-col justify-between gap-2.5 py-4 @3xl:col-span-2">
+					<Card.Header class="px-5 pb-0">
+						<Card.Title class="text-sm font-semibold">{i18n.locale === 'id' ? 'Penilaian' : 'Ratings'}</Card.Title>
 					</Card.Header>
-					<Card.Content class="space-y-2">
+					<Card.Content class="space-y-1.5 px-5 pt-0">
 						{#each [5, 4, 3, 2, 1] as stars (stars)}
 							{@const count = summary.distribution[String(stars)] ?? 0}
 							{@const pct =
 								summary.total_ratings > 0 ? (count / summary.total_ratings) * 100 : 0}
 							<div class="flex items-center gap-3 text-xs">
-								<span class="w-12 font-medium">{stars} ★</span>
-								<div class="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
+								<span class="w-10 font-medium tabular-nums">{stars} ★</span>
+								<div class="h-2 flex-1 overflow-hidden rounded-full bg-muted">
 									<div class="h-full rounded-full bg-amber-500" style="width: {pct}%"></div>
 								</div>
-								<span class="w-8 text-right text-muted-foreground">{count}</span>
+								<span class="w-6 text-right text-muted-foreground tabular-nums">{count}</span>
 							</div>
 						{/each}
 					</Card.Content>
 				</Card.Root>
 			</div>
 
-			<Card.Root>
-				<Card.Header>
-					<Card.Title class="text-base">Ulasan Terbaru</Card.Title>
+			<Card.Root class="gap-3 py-4">
+				<Card.Header class="px-5 pb-0">
+					<Card.Title class="text-sm font-semibold">{i18n.locale === 'id' ? 'Ulasan Terbaru' : 'Recent Reviews'}</Card.Title>
 				</Card.Header>
-				<Card.Content>
+				<Card.Content class="px-5 pt-0">
 					{#if summary.reviews.length === 0}
-						<p class="py-6 text-center text-sm text-muted-foreground">Belum ada ulasan.</p>
+						<p class="py-6 text-center text-sm text-muted-foreground">{i18n.locale === 'id' ? 'Belum ada ulasan.' : 'No reviews yet.'}</p>
 					{:else}
 						<div class="divide-y">
 							{#each summary.reviews as rev (rev.id)}
@@ -271,7 +301,7 @@
 									<div class="flex items-center justify-between gap-2">
 										<div class="flex items-center gap-2">
 											<span class="font-medium">{rev.customer_name}</span>
-											<Badge variant="outline">Tiket #{rev.ticket_number}</Badge>
+											<Badge variant="outline">{i18n.locale === 'id' ? 'Tiket' : 'Ticket'} #{rev.ticket_number}</Badge>
 										</div>
 										<span class="text-sm font-semibold text-amber-500">{rev.rating} ★</span>
 									</div>
@@ -318,9 +348,13 @@
 			<Card.Root class="animate-brisk-fade-up">
 				<Card.Content class="flex flex-col items-center gap-2 py-12 text-center">
 					<Ticket class="size-8 text-muted-foreground" />
-					<p class="text-sm font-medium">Belum ada tiket selesai yang dapat dinilai</p>
+					<p class="text-sm font-medium">{i18n.locale === 'id' ? 'Belum ada tiket selesai yang dapat dinilai' : 'No closed tickets to rate yet'}</p>
 					<p class="text-xs text-muted-foreground">
-						Tiket Anda yang sudah berstatus <strong>closed</strong> akan otomatis muncul di sini.
+						{#if i18n.locale === 'id'}
+							Tiket Anda yang sudah berstatus <strong>closed</strong> akan otomatis muncul di sini.
+						{:else}
+							Your tickets with status <strong>closed</strong> will automatically appear here.
+						{/if}
 					</p>
 				</Card.Content>
 			</Card.Root>
@@ -329,14 +363,18 @@
 				<!-- Menunggu Penilaian -->
 				<div class="space-y-3">
 					<div class="flex items-center justify-between">
-						<h3 class="text-base font-semibold">Menunggu Penilaian</h3>
-						<Badge variant="default">{pendingRatingItems.length} tiket</Badge>
+						<h3 class="text-base font-semibold">{i18n.locale === 'id' ? 'Menunggu Penilaian' : 'Awaiting Rating'}</h3>
+						<Badge variant="default">
+							{pendingRatingItems.length} {i18n.locale === 'id' ? 'tiket' : pendingRatingItems.length === 1 ? 'ticket' : 'tickets'}
+						</Badge>
 					</div>
 
 					{#if pendingRatingItems.length === 0}
 						<Card.Root>
 							<Card.Content class="py-6 text-center text-sm text-muted-foreground">
-								Semua tiket selesai Anda sudah diberi penilaian. Terima kasih!
+								{i18n.locale === 'id'
+									? 'Semua tiket selesai Anda sudah diberi penilaian. Terima kasih!'
+									: 'All of your closed tickets have been rated. Thank you!'}
 							</Card.Content>
 						</Card.Root>
 					{:else}
@@ -350,13 +388,15 @@
 										>
 											<span class="text-primary">#{item.ticket.number}</span> — {item.ticket.title}
 										</a>
-										<Badge variant="outline">Belum Dinilai</Badge>
+										<Badge variant="outline">{i18n.locale === 'id' ? 'Belum Dinilai' : 'Unrated'}</Badge>
 									</div>
 								</Card.Header>
 								<Card.Content>
 									{#if item.detail.participating_agents.length === 0}
 										<p class="text-sm text-muted-foreground">
-											Belum ada petugas yang membalas tiket ini untuk dinilai.
+											{i18n.locale === 'id'
+												? 'Belum ada petugas yang membalas tiket ini untuk dinilai.'
+												: 'No agents have replied to this ticket yet.'}
 										</p>
 									{:else}
 										<form
@@ -368,7 +408,7 @@
 												<div class="space-y-2 rounded-lg border bg-muted/20 p-3">
 													<div class="flex flex-wrap items-center justify-between gap-2">
 														<span class="text-sm font-medium">
-															Petugas: {agent.fullname || agent.firstname}
+															{i18n.locale === 'id' ? 'Petugas' : 'Agent'}: {agent.fullname || agent.firstname}
 														</span>
 														<div class="flex items-center gap-1">
 															<Label class="mr-1 text-xs">Rating:</Label>
@@ -381,7 +421,7 @@
 																		}
 																	}}
 																	class="rounded p-1 hover:bg-muted"
-																	aria-label="{star} bintang"
+																	aria-label="{star} {i18n.locale === 'id' ? 'bintang' : 'stars'}"
 																>
 																	<Star
 																		class="size-5 {star <= (draft?.rating ?? 5)
@@ -394,7 +434,7 @@
 													</div>
 													<Input
 														type="text"
-														placeholder="Tulis komentar ulasan Anda (opsional)..."
+														placeholder={i18n.locale === 'id' ? 'Tulis komentar ulasan Anda (opsional)...' : 'Write your review comment (optional)...'}
 														value={draft?.comment ?? ''}
 														oninput={(e) => {
 															if (draftsByTicket[item.ticket.id]?.[agent.id]) {
@@ -412,8 +452,12 @@
 													disabled={submittingTicketId === item.ticket.id}
 												>
 													{submittingTicketId === item.ticket.id
-														? 'Mengirim...'
-														: 'Kirim Penilaian'}
+														? i18n.locale === 'id'
+															? 'Mengirim...'
+															: 'Submitting...'
+														: i18n.locale === 'id'
+															? 'Kirim Penilaian'
+															: 'Submit Rating'}
 												</Button>
 											</div>
 										</form>
@@ -428,8 +472,10 @@
 				{#if completedRatingItems.length > 0}
 					<div class="space-y-3">
 						<div class="flex items-center justify-between">
-							<h3 class="text-base font-semibold">Sudah Diberi Rating</h3>
-							<Badge variant="secondary">{completedRatingItems.length} tiket</Badge>
+							<h3 class="text-base font-semibold">{i18n.locale === 'id' ? 'Sudah Diberi Rating' : 'Rated Tickets'}</h3>
+							<Badge variant="secondary">
+								{completedRatingItems.length} {i18n.locale === 'id' ? 'tiket' : completedRatingItems.length === 1 ? 'ticket' : 'tickets'}
+							</Badge>
 						</div>
 
 						{#each completedRatingItems as item (item.ticket.id)}
@@ -442,7 +488,7 @@
 										>
 											<span class="text-primary">#{item.ticket.number}</span> — {item.ticket.title}
 										</a>
-										<Badge variant="secondary">Sudah Dinilai</Badge>
+										<Badge variant="secondary">{i18n.locale === 'id' ? 'Sudah Dinilai' : 'Rated'}</Badge>
 									</div>
 								</Card.Header>
 								<Card.Content class="space-y-2">

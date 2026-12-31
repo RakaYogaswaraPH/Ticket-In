@@ -4,6 +4,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import {
 		getBannerBackgroundStyle,
 		isBannerDark,
@@ -16,6 +17,7 @@
 	import {
 		AlertCircle,
 		ChevronDown,
+		Clock3,
 		Headset,
 		Loader2,
 		RefreshCw,
@@ -113,29 +115,39 @@
 	}
 
 	function formatLastSeen(user: OverviewUser, nowMs: number): string {
-		if (user.online) return 'Aktif sekarang';
+		if (user.online) return i18n.t('users.activeNow');
 		const raw = user.last_seen ?? user.last_login;
-		if (!raw) return 'Belum pernah login';
+		if (!raw) return i18n.t('users.neverLoggedIn');
 
 		const dt = new Date(raw);
 		if (Number.isNaN(dt.getTime())) return '—';
 
 		const diffMs = Math.max(0, nowMs - dt.getTime());
-		if (diffMs > SEVEN_DAYS_MS) return 'Lama offline';
+		if (diffMs > SEVEN_DAYS_MS) return i18n.t('users.longOffline');
 
-		const timeStr = dt.toLocaleTimeString('id-ID', {
+		const timeStr = dt.toLocaleTimeString(i18n.locale === 'id' ? 'id-ID' : 'en-US', {
 			hour: '2-digit',
 			minute: '2-digit'
 		});
 		const diffMin = Math.floor(diffMs / 60_000);
-		if (diffMin < 1) return 'Baru saja';
-		if (diffMin < 60) return `${diffMin} mnt lalu • ${timeStr}`;
+		if (diffMin < 1) return i18n.t('users.justNow');
+		if (diffMin < 60) {
+			return i18n.locale === 'id'
+				? `${diffMin} mnt lalu • ${timeStr}`
+				: `${diffMin}m ago • ${timeStr}`;
+		}
 
 		const diffHours = Math.floor(diffMin / 60);
-		if (diffHours < 24) return `${diffHours} jam lalu • ${timeStr}`;
+		if (diffHours < 24) {
+			return i18n.locale === 'id'
+				? `${diffHours} jam lalu • ${timeStr}`
+				: `${diffHours}h ago • ${timeStr}`;
+		}
 
 		const diffDays = Math.floor(diffHours / 24);
-		return `${diffDays} hari lalu • ${timeStr}`;
+		return i18n.locale === 'id'
+			? `${diffDays} hari lalu • ${timeStr}`
+			: `${diffDays}d ago • ${timeStr}`;
 	}
 
 	async function loadOverview(silent = false) {
@@ -204,38 +216,32 @@
 </script>
 
 <svelte:head>
-	<title>Pengguna — {branding.config.app_name}</title>
+	<title>{i18n.t('users.title')} — {branding.config.app_name}</title>
 </svelte:head>
 
 <div class="@container space-y-5">
 	<!-- Page Header -->
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h2 class="text-2xl font-bold tracking-tight">Pengguna</h2>
+			<h2 class="text-2xl font-bold tracking-tight">{i18n.t('users.title')}</h2>
 			<p class="text-sm text-muted-foreground">
-				Pantau status online, aktivitas login, dan tiket berjalan agen maupun customer.
+				{i18n.t('users.subtitle')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
-			<span
-				class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
-				title="Diperbarui otomatis setiap 10 detik"
-			>
-				<span class="relative flex size-2">
-					<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-					<span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+			{#if lastUpdatedAt}
+				<span
+					class="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs text-muted-foreground"
+					title="Diperbarui otomatis setiap 10 detik"
+				>
+					<Clock3 class="size-3.5 text-primary" />
+					{lastUpdatedAt.toLocaleTimeString(i18n.locale === 'id' ? 'id-ID' : 'en-US', {
+						hour: '2-digit',
+						minute: '2-digit',
+						second: '2-digit'
+					})}
 				</span>
-				<span>Live</span>
-				{#if lastUpdatedAt}
-					<span class="font-mono text-[10px] opacity-80">
-						{lastUpdatedAt.toLocaleTimeString('id-ID', {
-							hour: '2-digit',
-							minute: '2-digit',
-							second: '2-digit'
-						})}
-					</span>
-				{/if}
-			</span>
+			{/if}
 			<Button
 				variant="outline"
 				size="sm"
@@ -244,7 +250,7 @@
 				class="gap-1.5"
 			>
 				<RefreshCw class="size-3.5 {refreshing ? 'animate-spin' : ''}" />
-				<span>Muat Ulang</span>
+				<span>{i18n.t('common.refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -261,15 +267,15 @@
 
 	<!-- Summary KPI Cards -->
 	<div class="grid gap-3.5 @md:grid-cols-3">
-		<Card.Root>
-			<Card.Content class="flex items-center justify-between p-4">
+		<Card.Root class="py-0">
+			<Card.Content class="flex items-center justify-between px-5 py-4">
 				<div>
-					<p class="text-xs font-medium text-muted-foreground">Total Pengguna Aktif</p>
+					<p class="text-xs font-medium text-muted-foreground">{i18n.t('users.totalActive')}</p>
 					<p class="mt-1 text-2xl font-bold text-foreground">
 						{data?.summary.total_active_users ?? '—'}
 					</p>
 					<p class="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
-						{data ? `${data.summary.online_users} sedang online` : 'Memuat...'}
+						{data ? i18n.t('users.currentlyOnline', { count: data.summary.online_users }) : i18n.t('common.loading')}
 					</p>
 				</div>
 				<div class="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
@@ -278,15 +284,15 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root>
-			<Card.Content class="flex items-center justify-between p-4">
+		<Card.Root class="py-0">
+			<Card.Content class="flex items-center justify-between px-5 py-4">
 				<div>
-					<p class="text-xs font-medium text-muted-foreground">Agen &amp; Admin Aktif</p>
+					<p class="text-xs font-medium text-muted-foreground">{i18n.t('users.activeStaff')}</p>
 					<p class="mt-1 text-2xl font-bold text-foreground">
 						{data?.summary.total_staff ?? '—'}
 					</p>
 					<p class="mt-0.5 text-[11px] text-primary">
-						{data ? `${data.summary.busy_staff} sedang mengerjakan tiket` : 'Memuat...'}
+						{data ? i18n.t('users.handlingTickets', { count: data.summary.busy_staff }) : i18n.t('common.loading')}
 					</p>
 				</div>
 				<div class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -295,17 +301,17 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root>
-			<Card.Content class="flex items-center justify-between p-4">
+		<Card.Root class="py-0">
+			<Card.Content class="flex items-center justify-between px-5 py-4">
 				<div>
-					<p class="text-xs font-medium text-muted-foreground">Customer Aktif</p>
+					<p class="text-xs font-medium text-muted-foreground">{i18n.t('users.activeCustomers')}</p>
 					<p class="mt-1 text-2xl font-bold text-foreground">
 						{data?.summary.total_customers ?? '—'}
 					</p>
 					<p class="mt-0.5 text-[11px] text-blue-600 dark:text-blue-400">
 						{data
-							? `${data.summary.customers_with_active_tickets} memiliki tiket berjalan`
-							: 'Memuat...'}
+							? i18n.t('users.withActiveTickets', { count: data.summary.customers_with_active_tickets })
+							: i18n.t('common.loading')}
 					</p>
 				</div>
 				<div class="flex size-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -325,7 +331,7 @@
 					? 'bg-primary text-primary-foreground'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
-				Semua ({(data?.staff.length ?? 0) + (data?.customers.length ?? 0)})
+				{i18n.t('users.tabAll')} ({(data?.staff.length ?? 0) + (data?.customers.length ?? 0)})
 			</button>
 			<button
 				type="button"
@@ -334,7 +340,7 @@
 					? 'bg-primary text-primary-foreground'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
-				Agen &amp; Admin ({data?.staff.length ?? 0})
+				{i18n.t('users.tabStaff')} ({data?.staff.length ?? 0})
 			</button>
 			<button
 				type="button"
@@ -343,7 +349,7 @@
 					? 'bg-primary text-primary-foreground'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
-				Customer ({data?.customers.length ?? 0})
+				{i18n.t('users.tabCustomers')} ({data?.customers.length ?? 0})
 			</button>
 		</div>
 
@@ -352,7 +358,7 @@
 				<Search class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
 				<Input
 					bind:value={search}
-					placeholder="Cari nama, email, atau #tiket..."
+					placeholder={i18n.t('users.searchPlaceholder')}
 					class="h-9 pl-8 text-xs"
 				/>
 			</div>
@@ -364,7 +370,7 @@
 					: 'bg-card text-muted-foreground hover:text-foreground'}"
 			>
 				<Ticket class="size-3.5" />
-				<span>Ada Tiket Berjalan</span>
+				<span>{i18n.t('users.filterActiveTickets')}</span>
 			</button>
 		</div>
 	</div>
@@ -382,16 +388,16 @@
 			Tidak ada pengguna yang cocok dengan filter.
 		</div>
 	{:else}
-		<Card.Root class="overflow-hidden">
+		<Card.Root class="overflow-hidden py-0">
 			<div class="overflow-x-auto">
 				<table class="w-full min-w-[760px] border-collapse text-left text-xs">
-					<thead class="border-b bg-muted/40 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+					<thead class="border-b bg-card text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
 						<tr>
-							<th class="px-4 py-3">Pengguna</th>
-							<th class="px-4 py-3">Role</th>
-							<th class="px-4 py-3">Status</th>
-							<th class="px-4 py-3">Terakhir Online</th>
-							<th class="px-4 py-3">Tiket Berjalan</th>
+							<th class="px-4 py-3">{i18n.t('users.colUser')}</th>
+							<th class="px-4 py-3">{i18n.t('users.colRole')}</th>
+							<th class="px-4 py-3">{i18n.t('users.colStatus')}</th>
+							<th class="px-4 py-3">{i18n.t('users.colLastOnline')}</th>
+							<th class="px-4 py-3">{i18n.t('users.colActiveTickets')}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y">
@@ -489,7 +495,7 @@
 								<td class="w-[290px] max-w-[300px] px-4 py-2.5 align-middle">
 									{#if user.active_tickets.length === 0}
 										<span class="inline-flex items-center text-[11px] text-muted-foreground">
-											{user.is_staff ? 'Standby' : 'Tidak ada tiket'}
+											{user.is_staff ? i18n.t('users.standby') : i18n.t('users.noTickets')}
 										</span>
 									{:else if user.active_tickets.length === 1}
 										{@const t = user.active_tickets[0]}
@@ -511,7 +517,7 @@
 											>
 												<span class="inline-flex items-center gap-1.5 truncate">
 													<Ticket class="size-3 shrink-0 text-primary" />
-													<span>{user.active_ticket_count} tiket berjalan</span>
+													<span>{i18n.t('users.ticketsRunning', { count: user.active_ticket_count })}</span>
 												</span>
 												<ChevronDown
 													class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 {isExpanded

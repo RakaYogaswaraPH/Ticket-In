@@ -30,7 +30,7 @@ module Rack::Middleware
         return forbidden_response
       end
 
-      if Session.secure_flag?
+      if ENV['SESSION_COOKIE_SECURE'] == 'true' || Session.secure_flag?
         mark_as_https(env)
       end
 
@@ -72,9 +72,10 @@ module Rack::Middleware
     end
 
     def log_security_alert(env)
-      ip = env['HTTP_X_FORWARDED_FOR'] || env['REMOTE_ADDR'] || 'unknown'
-      path = env['PATH_INFO']
-      query = env['QUERY_STRING']
+      req = ActionDispatch::Request.new(env)
+      ip = req.remote_ip.to_s.gsub(/[\r\n\t]+/, ' ')
+      path = env['PATH_INFO'].to_s.gsub(/[\r\n\t]+/, ' ').slice(0, 200)
+      query = env['QUERY_STRING'].to_s.gsub(/[\r\n\t]+/, ' ').slice(0, 200)
       Rails.logger.warn("[SECURITY SHIELD] Blocked suspicious request from #{ip} | Path: #{path} | Query: #{query}")
     end
 

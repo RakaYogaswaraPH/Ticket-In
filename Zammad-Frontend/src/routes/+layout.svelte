@@ -8,7 +8,11 @@
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { branding } from '#lib/stores/branding.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
-	import { isDesktopModeForced, isMobileDevice } from '#lib/utils/mobile.js';
+	import {
+		isDesktopModeForced,
+		isMobileDevice,
+		subscribeMobileChange
+	} from '#lib/utils/mobile.js';
 	import AppShell from '#lib/components/layout/AppShell.svelte';
 	import PoweredByZammad from '#lib/components/brand/PoweredByZammad.svelte';
 	import BriskPreloader from '#lib/components/brand/BriskPreloader.svelte';
@@ -16,6 +20,7 @@
 
 	let { children }: LayoutProps = $props();
 	let preloaderDone = $state(false);
+	let isMobileView = $state(false);
 
 	const isLoginRoute = $derived(page.url.pathname === '/login');
 	const isMobileRoute = $derived(page.url.pathname.startsWith('/mobile'));
@@ -71,6 +76,10 @@
 	}
 
 	onMount(() => {
+		const stopMobileWatch = subscribeMobileChange((mobile) => {
+			isMobileView = mobile;
+		});
+
 		const durMap = { fast: 1000, normal: 2000, dramatic: 3200 } as const;
 		const delayMs = branding.config.show_preloader
 			? (durMap[branding.config.preloader_duration] ?? 2000)
@@ -87,7 +96,10 @@
 			}
 		};
 		window.addEventListener('pageshow', handlePageShow);
-		return () => window.removeEventListener('pageshow', handlePageShow);
+		return () => {
+			stopMobileWatch();
+			window.removeEventListener('pageshow', handlePageShow);
+		};
 	});
 
 	$effect(() => {
@@ -95,20 +107,13 @@
 			return;
 		}
 
+		const shouldUseMobile = isMobileView && !isDesktopModeForced();
+
 		if (!auth.isAuthenticated && !isLoginRoute) {
 			void goto('/login', { replaceState: true });
 		} else if (auth.isAuthenticated && isLoginRoute) {
-			if (isMobileDevice() && !isDesktopModeForced()) {
-				void goto('/mobile', { replaceState: true });
-			} else {
-				void goto('/', { replaceState: true });
-			}
-		} else if (
-			auth.isAuthenticated &&
-			!isMobileRoute &&
-			isMobileDevice() &&
-			!isDesktopModeForced()
-		) {
+			void goto(shouldUseMobile ? '/mobile' : '/', { replaceState: true });
+		} else if (auth.isAuthenticated && !isMobileRoute && shouldUseMobile) {
 			const ticketMatch = page.url.pathname.match(/^\/tickets\/(\d+)$/);
 			if (ticketMatch) {
 				void goto(`/mobile/tickets/${ticketMatch[1]}`);
@@ -118,6 +123,17 @@
 				void goto('/mobile/profile');
 			} else {
 				void goto('/mobile');
+			}
+		} else if (auth.isAuthenticated && isMobileRoute && !isMobileView && !isMobileDevice()) {
+			const mobileTicketMatch = page.url.pathname.match(/^\/mobile\/tickets\/(\d+)$/);
+			if (mobileTicketMatch) {
+				void goto(`/tickets/${mobileTicketMatch[1]}`);
+			} else if (page.url.pathname === '/mobile/new') {
+				void goto('/tickets/new');
+			} else if (page.url.pathname === '/mobile/profile') {
+				void goto('/profile');
+			} else {
+				void goto('/');
 			}
 		}
 	});
@@ -155,11 +171,7 @@
 						{@render children()}
 					{/if}
 				{:else if shellStage === 'mobile'}
-					{#key page.url.pathname}
-						<div in:fly={{ y: 8, duration: 240, easing: cubicOut }}>
-							{@render children()}
-						</div>
-					{/key}
+					{@render children()}
 				{:else}
 					<AppShell>
 						{#key routeTransitionKey}

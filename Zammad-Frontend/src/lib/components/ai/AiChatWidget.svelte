@@ -4,6 +4,7 @@
 	import { cubicInOut, cubicOut } from 'svelte/easing';
 	import { api, ApiError } from '#lib/api/client.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
+	import { sanitizeHtml } from '#lib/utils/sanitize.js';
 	import {
 		Bot,
 		MessageSquareText,
@@ -413,7 +414,7 @@
 		);
 		// Line breaks
 		html = html.replace(/\n/g, '<br />');
-		return html;
+		return sanitizeHtml(html);
 	}
 
 	// Listen for config updates fired from /settings/ai-assistant

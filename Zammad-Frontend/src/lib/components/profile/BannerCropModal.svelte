@@ -188,7 +188,7 @@
 >
 	<div
 		transition:scale={{ start: 0.96, duration: 200, easing: cubicOut }}
-		class="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl"
+		class="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border bg-card shadow-2xl"
 	>
 		<!-- Modal Header -->
 		<div class="flex items-center justify-between border-b px-5 py-3.5">

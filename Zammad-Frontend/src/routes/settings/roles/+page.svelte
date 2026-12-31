@@ -12,6 +12,7 @@
 	import Skeleton from '#lib/components/ui/skeleton/Skeleton.svelte';
 	import { Plus, RefreshCw, AlertCircle, X, Pencil, Search } from '@lucide/svelte';
 	import { toast } from '#lib/stores/toast.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 
 	interface RoleItem {
 		id: number;
@@ -107,8 +108,8 @@
 		if (!q) return permissions;
 		return permissions.filter(
 			(p) =>
-				p.name.toLowerCase().includes(q) ||
-				p.label.toLowerCase().includes(q) ||
+				(p.name ?? '').toLowerCase().includes(q) ||
+				(p.label ?? '').toLowerCase().includes(q) ||
 				(p.description ?? '').toLowerCase().includes(q)
 		);
 	});
@@ -167,17 +168,17 @@
 <div class="space-y-4">
 	<div class="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
 		<div class="min-w-0 flex-1">
-			<h2 class="text-xl font-bold tracking-tight">Roles Management</h2>
-			<p class="text-sm text-muted-foreground">Kelola peran dan hak akses pengguna di sistem.</p>
+			<h2 class="text-xl font-bold tracking-tight">{i18n.locale === 'id' ? 'Manajemen Role' : 'Roles Management'}</h2>
+			<p class="text-sm text-muted-foreground">{i18n.locale === 'id' ? 'Kelola peran dan hak akses pengguna di sistem.' : 'Manage system roles and access permissions.'}</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button variant="outline" size="sm" class="shrink-0 whitespace-nowrap" onclick={loadData} disabled={loading}>
 				<RefreshCw class="mr-2 size-3.5 {loading ? 'animate-spin' : ''}" />
-				Refresh
+				{i18n.locale === 'id' ? 'Muat Ulang' : 'Refresh'}
 			</Button>
 			<Button size="sm" class="shrink-0 whitespace-nowrap" onclick={openCreateModal}>
 				<Plus class="mr-2 size-4" />
-				Tambah Role
+				{i18n.locale === 'id' ? 'Tambah Role' : 'Add Role'}
 			</Button>
 		</div>
 	</div>
@@ -195,12 +196,12 @@
 				<table class="w-full min-w-[580px] text-left text-sm">
 					<thead class="border-b text-xs text-muted-foreground uppercase">
 						<tr>
-							<th class="w-12 py-2 pr-3">No.</th>
-							<th class="py-2 pr-4">Nama Role</th>
-							<th class="py-2 pr-4">Keterangan</th>
-							<th class="py-2 pr-4">Hak Akses</th>
+							<th class="w-12 py-2 pr-3">{i18n.locale === 'id' ? 'No.' : '#'}</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Nama Role' : 'Role Name'}</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Keterangan' : 'Description'}</th>
+							<th class="py-2 pr-4">{i18n.locale === 'id' ? 'Hak Akses' : 'Permissions'}</th>
 							<th class="py-2 pr-4">Status</th>
-							<th class="py-2 text-right">Aksi</th>
+							<th class="py-2 text-right">{i18n.locale === 'id' ? 'Aksi' : 'Actions'}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y">
@@ -209,7 +210,7 @@
 								<tr><td colspan="6" class="py-2.5"><Skeleton class="h-6 w-full" /></td></tr>
 							{/each}
 						{:else if roles.length === 0}
-							<tr><td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada role.</td></tr>
+							<tr><td colspan="6" class="py-8 text-center text-muted-foreground">{i18n.locale === 'id' ? 'Belum ada role.' : 'No roles yet.'}</td></tr>
 						{:else}
 							{#each roles as r, idx (r.id)}
 								<tr class="animate-brisk-fade-up hover:bg-muted/40">
@@ -217,11 +218,11 @@
 									<td class="py-2.5 pr-4 font-medium">{r.name}</td>
 									<td class="py-2.5 pr-4 text-xs text-muted-foreground">{r.note || '-'}</td>
 									<td class="py-2.5 pr-4 whitespace-nowrap">
-										<Badge variant="secondary">{r.permission_ids?.length ?? 0} izin</Badge>
+										<Badge variant="secondary">{r.permission_ids?.length ?? 0} {i18n.locale === 'id' ? 'izin' : 'permissions'}</Badge>
 									</td>
 									<td class="py-2.5 pr-4 whitespace-nowrap">
 										<Badge variant={r.active ? 'default' : 'outline'}>
-											{r.active ? 'Aktif' : 'Nonaktif'}
+											{r.active ? (i18n.locale === 'id' ? 'Aktif' : 'Active') : (i18n.locale === 'id' ? 'Nonaktif' : 'Inactive')}
 										</Badge>
 									</td>
 									<td class="py-2.5 text-right whitespace-nowrap">
@@ -231,7 +232,7 @@
 												Edit
 											</Button>
 											<Button variant="outline" size="sm" onclick={() => toggleActive(r)}>
-												{r.active ? 'Nonaktifkan' : 'Aktifkan'}
+												{r.active ? (i18n.locale === 'id' ? 'Nonaktifkan' : 'Deactivate') : (i18n.locale === 'id' ? 'Aktifkan' : 'Activate')}
 											</Button>
 										</div>
 									</td>
@@ -265,11 +266,11 @@
 				<Card.Content class="flex-1 space-y-4 overflow-y-auto pt-4">
 					<div class="grid gap-3 sm:grid-cols-2">
 						<div class="space-y-1">
-							<Label for="role-name">Nama Role</Label>
+							<Label for="role-name">{i18n.locale === 'id' ? 'Nama Role' : 'Role Name'}</Label>
 							<Input id="role-name" bind:value={formName} required disabled={saving} />
 						</div>
 						<div class="space-y-1">
-							<Label for="role-note">Keterangan</Label>
+							<Label for="role-note">{i18n.locale === 'id' ? 'Keterangan' : 'Description'}</Label>
 							<Input id="role-note" bind:value={formNote} placeholder="Deskripsi singkat..." disabled={saving} />
 						</div>
 					</div>

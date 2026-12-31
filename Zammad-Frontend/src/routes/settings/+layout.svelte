@@ -4,6 +4,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import type { Snippet } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.js';
+	import { i18n } from '#lib/stores/i18n.svelte.js';
 	import { settingsCategories } from '#lib/config/settings-menu.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { ShieldAlert, Settings } from '@lucide/svelte';
@@ -20,10 +21,10 @@
 		<Card.Header>
 			<Card.Title class="flex items-center gap-2 text-destructive">
 				<ShieldAlert class="size-5" />
-				<span>Akses Terbatas</span>
+				<span>{i18n.t('settings.restricted.title')}</span>
 			</Card.Title>
 			<Card.Description>
-				Halaman Pengaturan hanya dapat diakses oleh Administrator.
+				{i18n.t('settings.restricted.desc')}
 			</Card.Description>
 		</Card.Header>
 	</Card.Root>
@@ -45,7 +46,7 @@
 								{#if idx === 0}
 									<Settings class="size-3.5 text-primary" />
 								{/if}
-								<span>{cat.title}</span>
+								<span>{i18n.raw(`settings.cat.${cat.title}`, cat.title)}</span>
 							</div>
 							<nav class="mt-1.5 grid grid-cols-2 gap-1.5 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-1">
 								{#each cat.items as sec (sec.href)}
@@ -56,7 +57,7 @@
 											? 'bg-primary text-primary-foreground shadow-xs'
 											: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 									>
-										{sec.label}
+										{i18n.raw(`settings.item.${sec.slug}`, sec.label)}
 									</a>
 								{/each}
 							</nav>

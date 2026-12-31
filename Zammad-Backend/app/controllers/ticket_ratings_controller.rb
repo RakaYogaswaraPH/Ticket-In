@@ -8,6 +8,11 @@ class TicketRatingsController < ApplicationController
     ticket = Ticket.lookup(id: params[:ticket_id])
     return render json: { error: 'Ticket not found' }, status: :not_found if ticket.blank?
 
+    authorize!(ticket, :show?)
+
+    viewer_is_admin = current_user.roles.exists?(name: 'Admin') ||
+                      (current_user.respond_to?(:permissions?) && current_user.permissions?('admin'))
+
     closed = ticket_closed?(ticket)
     agents = TicketRating.participating_agents(ticket)
 
@@ -36,15 +41,16 @@ class TicketRatingsController < ApplicationController
       has_rated: has_rated,
       can_rate: closed && (current_user.id == ticket.customer_id) && !has_rated,
       participating_agents: agents.map do |a|
-        {
+        entry = {
           id: a.id,
           firstname: a.firstname,
           lastname: a.lastname,
           fullname: a.fullname,
-          email: a.email,
           average_rating: a.average_rating.to_f,
           total_ratings: a.total_ratings.to_i
         }
+        entry[:email] = a.email if viewer_is_admin
+        entry
       end,
       existing_ratings: existing
     }, status: :ok
@@ -142,6 +148,11 @@ class TicketRatingsController < ApplicationController
       }, status: :ok
     end
 
+    viewer_is_admin = current_user.roles.exists?(name: 'Admin') ||
+                      (current_user.respond_to?(:permissions?) && current_user.permissions?('admin'))
+    is_self = current_user.id == user.id
+    can_see_ticket_details = viewer_is_admin || is_self
+
     distribution = TicketRating.where(agent_id: user.id).group(:rating).count
     ratings = TicketRating.where(agent_id: user.id)
                           .includes(:customer, :ticket)
@@ -149,18 +160,21 @@ class TicketRatingsController < ApplicationController
                           .limit(50)
 
     reviews_list = ratings.map do |r|
-      cust_name = r.customer ? (r.customer.fullname.presence || r.customer.firstname.presence || 'Customer') : 'Customer'
-      {
+      entry = {
         id: r.id,
         rating: r.rating,
         comment: r.comment.to_s,
-        created_at: r.created_at ? r.created_at.in_time_zone(app_timezone).strftime('%d %b %Y, %H:%M') : '',
-        ticket_id: r.ticket_id,
-        ticket_number: r.ticket&.number || r.ticket_id,
-        ticket_title: r.ticket&.title || '',
-        customer_name: cust_name,
-        customer_initial: cust_name.strip.first.upcase
+        created_at: r.created_at ? r.created_at.in_time_zone(app_timezone).strftime('%d %b %Y, %H:%M') : ''
       }
+      if can_see_ticket_details
+        cust_name = r.customer ? (r.customer.fullname.presence || r.customer.firstname.presence || 'Customer') : 'Customer'
+        entry[:ticket_id] = r.ticket_id
+        entry[:ticket_number] = r.ticket&.number || r.ticket_id
+        entry[:ticket_title] = r.ticket&.title || ''
+        entry[:customer_name] = cust_name
+        entry[:customer_initial] = cust_name.strip.first.upcase
+      end
+      entry
     end
 
     role_names = user.roles.map(&:name)
@@ -172,16 +186,16 @@ class TicketRatingsController < ApplicationController
                      'Staff Pelayanan'
                    end
 
-    render json: {
+    payload = {
       is_agent: true,
       id: user.id,
       fullname: user.fullname,
       firstname: user.firstname,
       lastname: user.lastname,
-      email: user.email,
       role_name: display_role,
       average_rating: user.average_rating.to_f,
       total_ratings: user.total_ratings.to_i,
+      can_see_ticket_details: can_see_ticket_details,
       distribution: {
         5 => distribution[5] || 0,
         4 => distribution[4] || 0,
@@ -190,7 +204,10 @@ class TicketRatingsController < ApplicationController
         1 => distribution[1] || 0
       },
       reviews: reviews_list
-    }, status: :ok
+    }
+    payload[:email] = user.email if can_see_ticket_details
+
+    render json: payload, status: :ok
   end
 
   private
